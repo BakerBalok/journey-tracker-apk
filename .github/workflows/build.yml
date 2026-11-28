@@ -24,11 +24,12 @@ jobs:
         run: |
           flutter create --org com.rijude --project-name journey_tracker .
           
-          # Inject Permissions to AndroidManifest.xml
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           perms = """
+            <uses-permission android:name="android.permission.INTERNET" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
             <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
             <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
             <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
@@ -36,28 +37,21 @@ jobs:
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
             <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
             <uses-permission android:name="android.permission.WAKE_LOCK" />
+            <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
           """
           s = s.replace("<application", perms + "\n    <application", 1)
           open(p, "w").write(s)
           '
 
-          # Generate App Icons from uploaded app_icon.png
-          # Check if user uploaded the file, otherwise skip to avoid build crash
           if [ -f "app_icon.png" ]; then
             sudo apt-get update && sudo apt-get install -y imagemagick
-            
-            # Target Android drawable folders
             declare -A sizes=( ["mdpi"]="48x48" ["hdpi"]="72x72" ["xhdpi"]="96x96" ["xxhdpi"]="144x144" ["xxxhdpi"]="192x192" )
-            
             for dir in "${!sizes[@]}"; do
               target_dir="android/app/src/main/res/mipmap-${dir}"
               mkdir -p "$target_dir"
               convert app_icon.png -resize "${sizes[$dir]}" "${target_dir}/ic_launcher.png"
               convert app_icon.png -resize "${sizes[$dir]}" "${target_dir}/ic_launcher_round.png"
             done
-            echo "Successfully generated and applied Riju De's app logo!"
-          else
-            echo "app_icon.png not found. Building with default Flutter logo."
           fi
 
       - name: Build Release APK
