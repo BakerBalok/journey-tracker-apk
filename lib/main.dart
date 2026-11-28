@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+typedef TripData = Map<String, dynamic>;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const JourneyTrackerApp());
 }
 
-// 10 Top Indian Languages Translation Map
 const Map<String, Map<String, String>> kTranslations = {
   'en': {
     'name': 'English',
@@ -37,6 +41,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'Delete ALL saved trip history to free up space?',
     'cancel': 'Cancel',
     'confirm': 'Clear',
+    'view_map': 'Tap to view route map',
+    'route_map': 'Journey Route Map',
+    'no_route': 'No GPS route points saved for this trip.',
   },
   'bn': {
     'name': 'বাংলা',
@@ -63,6 +70,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'সব সেভ করা ডেটা কি মুছে ফেলতে চান?',
     'cancel': 'বাতিল',
     'confirm': 'মুছুন',
+    'view_map': 'ম্যাপ দেখতে ট্যাপ করুন',
+    'route_map': 'জার্নি রুট ম্যাপ',
+    'no_route': 'এই ট্রিপের কোনো ম্যাপ পয়েন্ট সেভ নেই।',
   },
   'hi': {
     'name': 'हिन्दी',
@@ -89,6 +99,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'क्या आप सभी ट्रिप डेटा हटाना चाहते हैं?',
     'cancel': 'रद्द करें',
     'confirm': 'हटाएं',
+    'view_map': 'मैप देखने के लिए टैप करें',
+    'route_map': 'यात्रा रूट मैप',
+    'no_route': 'इस ट्रिप के लिए कोई रूट पॉइंट नहीं है।',
   },
   'mr': {
     'name': 'मराठी',
@@ -115,6 +128,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'सर्व ट्रिप डेटा हटवायचा का?',
     'cancel': 'रद्द करा',
     'confirm': 'हटवा',
+    'view_map': 'नकाशा पाहण्यासाठी टॅप करा',
+    'route_map': 'प्रवास मार्ग नकाशा',
+    'no_route': 'या ट्रिपसाठी नकाशा डेटा नाही.',
   },
   'te': {
     'name': 'తెలుగు',
@@ -141,6 +157,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'మొత్తం డేటాను తొలగించాలా?',
     'cancel': 'రద్దు',
     'confirm': 'తొలగించు',
+    'view_map': 'మ్యాప్ చూడటానికి ట్యాప్ చేయండి',
+    'route_map': 'ప్రయాణ మార్గం మ్యాప్',
+    'no_route': 'ఈ ట్రిప్ కోసం మ్యాప్ డేటా లేదు.',
   },
   'ta': {
     'name': 'தமிழ்',
@@ -167,6 +186,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'அனைத்து தரவையும் அழிக்கவா?',
     'cancel': 'ரத்து',
     'confirm': 'அழி',
+    'view_map': 'வரைபடத்தைப் பார்க்க தட்டவும்',
+    'route_map': 'பயண வழி வரைபடம்',
+    'no_route': 'வரைபடத் தரவு இல்லை.',
   },
   'gu': {
     'name': 'ગુજરાતી',
@@ -193,6 +215,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'શું તમે બધો ડેટા કાઢી નાખવા માંગો છો?',
     'cancel': 'રદ કરો',
     'confirm': 'કાઢો',
+    'view_map': 'નકશો જોવા માટે ટેપ કરો',
+    'route_map': 'મુસાફરી રૂટ મેપ',
+    'no_route': 'કોઈ રૂટ ડેટા ઉપલબ્ધ નથી.',
   },
   'kn': {
     'name': 'ಕನ್ನಡ',
@@ -219,6 +244,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'ಎಲ್ಲಾ ಡೇಟಾ ಅಳಿಸಲು ಖಚಿತವೇ?',
     'cancel': 'ರದ್ದು',
     'confirm': 'ಅಳಿಸಿ',
+    'view_map': 'ನಕ್ಷೆ ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
+    'route_map': 'ಪ್ರಯಾಣದ ಮಾರ್ಗ ನಕ್ಷೆ',
+    'no_route': 'ಯಾವುದೇ ಮಾರ್ಗ ಡೇಟಾ ಇಲ್ಲ.',
   },
   'ml': {
     'name': 'മലയാളം',
@@ -245,6 +273,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'എല്ലാ ഡാറ്റയും മായ്ക്കണോ?',
     'cancel': 'റദ്ദാക്കുക',
     'confirm': 'മായ്ക്കുക',
+    'view_map': 'മാപ്പ് കാണാൻ ടാപ്പ് ചെയ്യുക',
+    'route_map': 'യാത്രാ റൂട്ട് മാപ്പ്',
+    'no_route': 'റൂട്ട് ഡാറ്റ ലഭ്യമല്ല.',
   },
   'pa': {
     'name': 'ਪੰਜਾਬੀ',
@@ -271,15 +302,18 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'ਕੀ ਤੁਸੀਂ ਸਾਰਾ ਡੇਟਾ ਮਿਟਾਉਣਾ ਚਾਹੁੰਦੇ ਹੋ?',
     'cancel': 'ਰੱਦ ਕਰੋ',
     'confirm': 'ਮਿਟਾਓ',
+    'view_map': 'ਨਕਸ਼ਾ ਦੇਖਣ ਲਈ ਟੈਪ ਕਰੋ',
+    'route_map': 'ਯਾਤਰਾ ਰੂਟ ਮੈਪ',
+    'no_route': 'ਕੋਈ ਰੂਟ ਡੇਟਾ ਨਹੀਂ ਹੈ।',
   },
 };
 
 const List<Color> kAccentColors = [
-  Color(0xFF0284C7), // Default Sky Blue
-  Color(0xFF16A34A), // Emerald Green
-  Color(0xFFDC2626), // Crimson Red
-  Color(0xFF7C3AED), // Royal Purple
-  Color(0xFFD97706), // Amber Orange
+  Color(0xFF0284C7),
+  Color(0xFF16A34A),
+  Color(0xFFDC2626),
+  Color(0xFF7C3AED),
+  Color(0xFFD97706),
 ];
 
 class JourneyTrackerApp extends StatefulWidget {
@@ -387,14 +421,18 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  static const String _dbKey = 'trips_db_v2';
-  List _trips = [];
+  static const String _dbKey = 'trips_db_v3';
+  List<TripData> _trips = [];
   String _filter = 'daily';
 
   bool _isTracking = false;
   DateTime? _startTime;
   double _totalKm = 0.0;
   Position? _lastPos;
+  DateTime? _lastMoveTime;
+  bool _stopRecordedAtLast = false;
+  List<List<double>> _routePoints = [];
+  List<TripData> _stops = [];
   int _elapsedSec = 0;
   String _statusMsg = '';
 
@@ -407,6 +445,10 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _loadTrips();
+    // Ask permissions immediately on app launch
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestAllPermissions(silent: false);
+    });
   }
 
   @override
@@ -432,31 +474,66 @@ class _HomePageState extends State<HomePage> {
     await prefs.setString(_dbKey, jsonEncode(_trips));
   }
 
-  Future<bool> _ensurePermissions() async {
+  Future<bool> _requestAllPermissions({bool silent = false}) async {
+    // 1. Check GPS service
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       setState(() => _statusMsg = 'Please turn ON GPS / Location.');
+      if (!silent) await Geolocator.openLocationSettings();
       return false;
     }
-    LocationPermission perm = await Geolocator.checkPermission();
-    if (perm == LocationPermission.denied) {
-      perm = await Geolocator.requestPermission();
+
+    // 2. Request Notification permission (Android 13+)
+    if (await Permission.notification.isDenied) {
+      await Permission.notification.request();
     }
-    if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-      setState(() => _statusMsg = 'Location permission denied.');
-      return false;
+
+    // 3. Request Foreground Location ("While using the app")
+    var locStatus = await Permission.locationWhenInUse.status;
+    if (!locStatus.isGranted) {
+      locStatus = await Permission.locationWhenInUse.request();
+      if (!locStatus.isGranted) {
+        setState(() => _statusMsg = 'Location permission is required.');
+        return false;
+      }
     }
+
+    // 4. Request Background Location ("Allow all the time")
+    var bgStatus = await Permission.locationAlways.status;
+    if (!bgStatus.isGranted && mounted) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Background Location Required'),
+          content: const Text(
+            'To track your delivery distance continuously even when the app is minimized, please select "Allow all the time" on the next screen.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Allow All The Time')),
+          ],
+        ),
+      );
+      if (proceed == true) {
+        await Permission.locationAlways.request();
+      }
+    }
+
     return true;
   }
 
   Future<void> _startJourney() async {
-    if (!await _ensurePermissions()) return;
+    if (!await _requestAllPermissions()) return;
 
     setState(() {
       _isTracking = true;
       _startTime = DateTime.now();
       _totalKm = 0.0;
       _lastPos = null;
+      _lastMoveTime = DateTime.now();
+      _stopRecordedAtLast = false;
+      _routePoints = [];
+      _stops = [];
       _elapsedSec = 0;
       _statusMsg = t('tracking');
     });
@@ -475,15 +552,15 @@ class _HomePageState extends State<HomePage> {
       intervalDuration: const Duration(seconds: 3),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Journey Tracker Active',
-        notificationText: 'Tracking your delivery distance in background',
+        notificationText: 'Tracking your delivery distance & route in background',
         enableWakeLock: true,
       ),
     );
 
     _posSub = Geolocator.getPositionStream(locationSettings: settings).listen((Position pos) {
-      // Ignore indoor/weak GPS drift (> 15m accuracy)
-      if (pos.accuracy > 15) return;
+      if (pos.accuracy > 20) return;
 
+      final now = DateTime.now();
       if (_lastPos != null) {
         final distMeters = Geolocator.distanceBetween(
           _lastPos!.latitude,
@@ -491,17 +568,32 @@ class _HomePageState extends State<HomePage> {
           pos.latitude,
           pos.longitude,
         );
-        // Count if moved >= 10m and actually moving (speed >= 0.8 m/s)
+
         if (distMeters >= 10 && (pos.speed >= 0.8 || distMeters >= 25)) {
           setState(() {
             _totalKm += (distMeters / 1000.0);
             _lastPos = pos;
+            _lastMoveTime = now;
+            _stopRecordedAtLast = false;
+            _routePoints.add([pos.latitude, pos.longitude]);
             _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
           });
+        } else if (_lastMoveTime != null &&
+            !_stopRecordedAtLast &&
+            now.difference(_lastMoveTime!).inSeconds >= 120) {
+          // Stopped for 2+ mins -> record a Stop pin
+          _stops.add({
+            'lat': _lastPos!.latitude,
+            'lng': _lastPos!.longitude,
+            'time': DateFormat('hh:mm a').format(now),
+          });
+          _stopRecordedAtLast = true;
         }
       } else {
         setState(() {
           _lastPos = pos;
+          _lastMoveTime = now;
+          _routePoints.add([pos.latitude, pos.longitude]);
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
       }
@@ -515,13 +607,15 @@ class _HomePageState extends State<HomePage> {
     final endTime = DateTime.now();
     final durSec = _startTime != null ? endTime.difference(_startTime!).inSeconds : _elapsedSec;
 
-    final trip = {
+    final TripData trip = {
       'id': DateTime.now().millisecondsSinceEpoch,
       'dateISO': (_startTime ?? endTime).toIso8601String(),
       'startStr': DateFormat('hh:mm:ss a').format(_startTime ?? endTime),
       'endStr': DateFormat('hh:mm:ss a').format(endTime),
       'durationSec': durSec,
       'distanceKm': double.parse(_totalKm.toStringAsFixed(2)),
+      'route': _routePoints,
+      'stops': _stops,
     };
 
     setState(() {
@@ -566,20 +660,65 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  List get _filteredTrips {
+  List<TripData> get _filteredTrips {
     final now = DateTime.now();
     return _trips.where((item) {
       final d = DateTime.parse(item['dateISO']);
       if (_filter == 'daily') {
         return d.year == now.year && d.month == now.month && d.day == now.day;
       } else if (_filter == 'weekly') {
-        return now.difference(d).inDays <= 7;
+        return now.difference(d).inDays < 7;
       } else if (_filter == 'monthly') {
         return d.year == now.year && d.month == now.month;
       } else {
         return d.year == now.year;
       }
     }).toList();
+  }
+
+  // Generate Bar Chart Data for Weekly / Monthly / Yearly
+  List> _buildChartData() {
+    final now = DateTime.now();
+    final List> bars = [];
+
+    if (_filter == 'weekly') {
+      for (int i = 6; i >= 0; i--) {
+        final day = now.subtract(Duration(days: i));
+        double km = 0;
+        for (final item in _trips) {
+          final d = DateTime.parse(item['dateISO']);
+          if (d.year == day.year && d.month == day.month && d.day == day.day) {
+            km += (item['distanceKm'] as num).toDouble();
+          }
+        }
+        bars.add({'label': DateFormat('E').format(day), 'km': km});
+      }
+    } else if (_filter == 'monthly') {
+      for (int w = 1; w <= 5; w++) {
+        double km = 0;
+        for (final item in _trips) {
+          final d = DateTime.parse(item['dateISO']);
+          if (d.year == now.year && d.month == now.month) {
+            final weekNum = ((d.day - 1) ~/ 7) + 1;
+            if (weekNum == w) km += (item['distanceKm'] as num).toDouble();
+          }
+        }
+        bars.add({'label': 'W$w', 'km': km});
+      }
+    } else if (_filter == 'yearly') {
+      const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+      for (int m = 1; m <= 12; m++) {
+        double km = 0;
+        for (final item in _trips) {
+          final d = DateTime.parse(item['dateISO']);
+          if (d.year == now.year && d.month == m) {
+            km += (item['distanceKm'] as num).toDouble();
+          }
+        }
+        bars.add({'label': months[m - 1], 'km': km});
+      }
+    }
+    return bars;
   }
 
   String _fmtHMS(int sec) {
@@ -604,6 +743,7 @@ class _HomePageState extends State<HomePage> {
     final filtered = _filteredTrips;
     final sumKm = filtered.fold<double>(0.0, (p, e) => p + (e['distanceKm'] as num).toDouble());
     final sumSec = filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int));
+    final chartData = _buildChartData();
 
     return Scaffold(
       appBar: AppBar(
@@ -614,7 +754,6 @@ class _HomePageState extends State<HomePage> {
           style: TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
-          // Language Picker
           PopupMenuButton<String>(
             icon: const Icon(Icons.translate),
             onSelected: widget.onSelectLang,
@@ -622,7 +761,6 @@ class _HomePageState extends State<HomePage> {
                 .map((e) => PopupMenuItem(value: e.key, child: Text(e.value['name']!)))
                 .toList(),
           ),
-          // Day / Night Toggle
           IconButton(
             icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
             onPressed: () => widget.onToggleTheme(Theme.of(context).brightness),
@@ -633,7 +771,6 @@ class _HomePageState extends State<HomePage> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         child: Column(
           children: [
-            // Theme Color Dots Row
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: List.generate(kAccentColors.length, (idx) {
@@ -734,7 +871,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 14),
 
-            // Summary Card
+            // Summary & Bar Chart Card
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -781,6 +918,10 @@ class _HomePageState extends State<HomePage> {
                       _sumBox(innerColor, '${filtered.length}', t('trips')),
                     ],
                   ),
+                  if (_filter != 'daily' && chartData.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _buildBarChart(chartData, innerColor),
+                  ],
                 ],
               ),
             ),
@@ -814,36 +955,61 @@ class _HomePageState extends State<HomePage> {
                   else
                     ...filtered.map((item) {
                       final dateStr = DateFormat('dd MMM yyyy').format(DateTime.parse(item['dateISO']));
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: innerColor,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border(left: BorderSide(color: widget.accentColor, width: 4)),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                Text('${item['startStr']} - ${item['endStr']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                Text(_fmtHMSText(item['durationSec']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                              ],
+                      return GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => RouteMapScreen(
+                                trip: item,
+                                title: t('route_map'),
+                                noRouteMsg: t('no_route'),
+                                accentColor: widget.accentColor,
+                                durationText: _fmtHMSText(item['durationSec']),
+                              ),
                             ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text('${item['distanceKm']} km', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.accentColor)),
-                                GestureDetector(
-                                  onTap: () => _deleteTrip(item['id']),
-                                  child: Text(t('delete'), style: const TextStyle(fontSize: 12, color: Colors.red)),
-                                ),
-                              ],
-                            ),
-                          ],
+                          );
+                        },
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: innerColor,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border(left: BorderSide(color: widget.accentColor, width: 4)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                                  Text('${item['startStr']} - ${item['endStr']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text(_fmtHMSText(item['durationSec']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.map, size: 13, color: widget.accentColor),
+                                      const SizedBox(width: 4),
+                                      Text(t('view_map'), style: TextStyle(fontSize: 11, color: widget.accentColor)),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('${item['distanceKm']} km', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.accentColor)),
+                                  const SizedBox(height: 6),
+                                  GestureDetector(
+                                    onTap: () => _deleteTrip(item['id']),
+                                    child: Text(t('delete'), style: const TextStyle(fontSize: 12, color: Colors.red)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     }),
@@ -854,6 +1020,48 @@ class _HomePageState extends State<HomePage> {
             const Text('Developed by Riju De', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildBarChart(List> data, Color bg) {
+    double maxKm = 1.0;
+    for (final d in data) {
+      if ((d['km'] as double) > maxKm) maxKm = d['km'] as double;
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      height: 155,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: data.map((d) {
+          final km = d['km'] as double;
+          final barHeight = km <= 0 ? 4.0 : (km / maxKm) * 90.0;
+          return Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Text(
+                  km > 0 ? km.toStringAsFixed(km >= 10 ? 0 : 1) : '',
+                  style: const TextStyle(fontSize: 9, color: Colors.grey),
+                ),
+                const SizedBox(height: 3),
+                Container(
+                  width: data.length > 8 ? 10 : 18,
+                  height: barHeight,
+                  decoration: BoxDecoration(
+                    color: km > 0 ? widget.accentColor : Colors.grey.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(d['label'], style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey)),
+              ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -870,6 +1078,123 @@ class _HomePageState extends State<HomePage> {
             Text(lbl, style: const TextStyle(fontSize: 11, color: Colors.grey)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class RouteMapScreen extends StatelessWidget {
+  final TripData trip;
+  final String title;
+  final String noRouteMsg;
+  final Color accentColor;
+  final String durationText;
+
+  const RouteMapScreen({
+    super.key,
+    required this.trip,
+    required this.title,
+    required this.noRouteMsg,
+    required this.accentColor,
+    required this.durationText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final List rawRoute = (trip['route'] as List?) ?? [];
+    final List rawStops = (trip['stops'] as List?) ?? [];
+
+    final List<LatLng> points = rawRoute
+        .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+        .toList();
+
+    final List<Marker> markers = [];
+    if (points.isNotEmpty) {
+      // Start Pin (Green)
+      markers.add(
+        Marker(
+          point: points.first,
+          width: 36,
+          height: 36,
+          child: const Icon(Icons.play_circle_fill, color: Colors.green, size: 32),
+        ),
+      );
+      // Finish Pin (Red)
+      markers.add(
+        Marker(
+          point: points.last,
+          width: 36,
+          height: 36,
+          child: const Icon(Icons.flag_circle, color: Colors.red, size: 32),
+        ),
+      );
+      // Stop Pins (Orange)
+      for (final s in rawStops) {
+        markers.add(
+          Marker(
+            point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
+            width: 30,
+            height: 30,
+            child: const Icon(Icons.pause_circle_filled, color: Colors.orange, size: 24),
+          ),
+        );
+      }
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: Column(
+        children: [
+          Expanded(
+            child: points.isEmpty
+                ? Center(child: Text(noRouteMsg, style: const TextStyle(color: Colors.grey)))
+                : FlutterMap(
+                    options: MapOptions(
+                      initialCenter: points[points.length ~/ 2],
+                      initialZoom: 14.5,
+                    ),
+                    children: [
+                      TileLayer(
+                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        userAgentPackageName: 'com.rijude.journey_tracker',
+                      ),
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(points: points, color: Colors.red, strokeWidth: 4.5),
+                        ],
+                      ),
+                      MarkerLayer(markers: markers),
+                    ],
+                  ),
+          ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            color: Theme.of(context).cardColor,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    Text('${trip['distanceKm']} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    const Text('Distance', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
+                ),
+                Column(
+                  children: [
+                    Text(durationText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    const Text('Duration', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
+                ),
+                Column(
+                  children: [
+                    Text('${rawStops.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.orange)),
+                    const Text('Stops', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
