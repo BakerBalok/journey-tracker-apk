@@ -388,7 +388,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   static const String _dbKey = 'trips_db_v2';
-  List> _trips = [];
+  List _trips = [];
   String _filter = 'daily';
 
   bool _isTracking = false;
@@ -566,7 +566,7 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  List> get _filteredTrips {
+  List get _filteredTrips {
     final now = DateTime.now();
     return _trips.where((item) {
       final d = DateTime.parse(item['dateISO']);
