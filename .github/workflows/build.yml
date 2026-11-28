@@ -18,7 +18,6 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
           channel: 'stable'
 
       - name: Generate Android Project & Inject Permissions
@@ -50,3 +49,4 @@ jobs:
         with:
           name: Journey-Tracker-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+          
