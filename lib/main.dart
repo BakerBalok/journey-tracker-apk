@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef TripData = Map<String, dynamic>;
+typedef ChartBar = Map<String, dynamic>;
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,7 +42,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'Delete ALL saved trip history to free up space?',
     'cancel': 'Cancel',
     'confirm': 'Clear',
-    'view_map': 'Tap to view route map',
+    'view_map': 'Tap to view Google Map route',
     'route_map': 'Journey Route Map',
     'no_route': 'No GPS route points saved for this trip.',
   },
@@ -420,23 +421,28 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
+  static const String _activeKey = 'active_session_v1';
+
   List<TripData> _trips = [];
   String _filter = 'daily';
 
   bool _isTracking = false;
   DateTime? _startTime;
   double _totalKm = 0.0;
-  Position? _lastPos;
+  double? _lastLat;
+  double? _lastLng;
   DateTime? _lastMoveTime;
   bool _stopRecordedAtLast = false;
-  List<List<double>> _routePoints = [];
-  List<TripData> _stops = [];
+  List _routePoints = [];
+  List _stops = [];
   int _elapsedSec = 0;
   String _statusMsg = '';
+  bool _gpsDialogOpen = false;
 
   StreamSubscription<Position>? _posSub;
+  StreamSubscription<ServiceStatus>? _gpsSub;
   Timer? _timer;
 
   String t(String key) => kTranslations[widget.lang]?[key] ?? kTranslations['en']![key]!;
@@ -444,18 +450,80 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadTrips();
-    // Ask permissions immediately on app launch
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _requestAllPermissions(silent: false);
+    _listenToGpsStatus();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _checkAndResumeActiveSession();
+      await _checkGpsEnabledPrompt();
     });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _posSub?.cancel();
+    _gpsSub?.cancel();
     _timer?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkGpsEnabledPrompt();
+    }
+  }
+
+  void _listenToGpsStatus() {
+    _gpsSub = Geolocator.getServiceStatusStream().listen((ServiceStatus status) {
+      if (status == ServiceStatus.disabled) {
+        setState(() => _statusMsg = 'GPS turned OFF! Please turn ON Location.');
+        _showGpsOffDialog();
+      } else if (status == ServiceStatus.enabled && _isTracking) {
+        setState(() => _statusMsg = t('tracking'));
+      }
+    });
+  }
+
+  Future<void> _checkGpsEnabledPrompt() async {
+    final enabled = await Geolocator.isLocationServiceEnabled();
+    if (!enabled) {
+      _showGpsOffDialog();
+    }
+  }
+
+  Future<void> _showGpsOffDialog() async {
+    if (!mounted || _gpsDialogOpen) return;
+    _gpsDialogOpen = true;
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.location_off, color: Colors.red),
+            SizedBox(width: 8),
+            Text('GPS is Turned Off'),
+          ],
+        ),
+        content: const Text('Please turn ON your phone Location (GPS) to track your journey accurately.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await Geolocator.openLocationSettings();
+            },
+            child: const Text('Turn On GPS'),
+          ),
+        ],
+      ),
+    );
+    _gpsDialogOpen = false;
   }
 
   Future<void> _loadTrips() async {
@@ -474,21 +542,55 @@ class _HomePageState extends State<HomePage> {
     await prefs.setString(_dbKey, jsonEncode(_trips));
   }
 
-  Future<bool> _requestAllPermissions({bool silent = false}) async {
-    // 1. Check GPS service
+  Future<void> _saveActiveSession() async {
+    if (!_isTracking || _startTime == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final data = {
+      'startTimeISO': _startTime!.toIso8601String(),
+      'totalKm': _totalKm,
+      'lastLat': _lastLat,
+      'lastLng': _lastLng,
+      'route': _routePoints,
+      'stops': _stops,
+    };
+    await prefs.setString(_activeKey, jsonEncode(data));
+  }
+
+  Future<void> _clearActiveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_activeKey);
+  }
+
+  Future<void> _checkAndResumeActiveSession() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_activeKey);
+    if (raw != null) {
+      try {
+        final Map<String, dynamic> data = jsonDecode(raw);
+        _startTime = DateTime.parse(data['startTimeISO']);
+        _totalKm = (data['totalKm'] as num).toDouble();
+        _lastLat = (data['lastLat'] as num?)?.toDouble();
+        _lastLng = (data['lastLng'] as num?)?.toDouble();
+        _routePoints = List.from(data['route'] ?? []);
+        _stops = List.from(data['stops'] ?? []);
+        await _startJourney(isResume: true);
+      } catch (_) {
+        await _clearActiveSession();
+      }
+    }
+  }
+
+  Future<bool> _requestAllPermissions() async {
     bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      setState(() => _statusMsg = 'Please turn ON GPS / Location.');
-      if (!silent) await Geolocator.openLocationSettings();
+      await _showGpsOffDialog();
       return false;
     }
 
-    // 2. Request Notification permission (Android 13+)
     if (await Permission.notification.isDenied) {
       await Permission.notification.request();
     }
 
-    // 3. Request Foreground Location ("While using the app")
     var locStatus = await Permission.locationWhenInUse.status;
     if (!locStatus.isGranted) {
       locStatus = await Permission.locationWhenInUse.request();
@@ -498,16 +600,13 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    // 4. Request Background Location ("Allow all the time")
     var bgStatus = await Permission.locationAlways.status;
     if (!bgStatus.isGranted && mounted) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Background Location Required'),
-          content: const Text(
-            'To track your delivery distance continuously even when the app is minimized, please select "Allow all the time" on the next screen.',
-          ),
+          title: const Text('Background Location'),
+          content: const Text('Select "Allow all the time" so tracking never stops when minimized.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later')),
             ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Allow All The Time')),
@@ -519,25 +618,36 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
+    // Request Ignore Battery Optimizations so Android doesn't kill the app
+    if (await Permission.ignoreBatteryOptimizations.isDenied) {
+      await Permission.ignoreBatteryOptimizations.request();
+    }
+
     return true;
   }
 
-  Future<void> _startJourney() async {
-    if (!await _requestAllPermissions()) return;
-
-    setState(() {
-      _isTracking = true;
+  Future<void> _startJourney({bool isResume = false}) async {
+    if (!isResume) {
+      if (!await _requestAllPermissions()) return;
       _startTime = DateTime.now();
       _totalKm = 0.0;
-      _lastPos = null;
-      _lastMoveTime = DateTime.now();
-      _stopRecordedAtLast = false;
+      _lastLat = null;
+      _lastLng = null;
       _routePoints = [];
       _stops = [];
       _elapsedSec = 0;
-      _statusMsg = t('tracking');
+    }
+
+    setState(() {
+      _isTracking = true;
+      _lastMoveTime = DateTime.now();
+      _stopRecordedAtLast = false;
+      _statusMsg = isResume ? 'Resumed active journey...' : t('tracking');
     });
 
+    await _saveActiveSession();
+
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
         setState(() {
@@ -548,54 +658,61 @@ class _HomePageState extends State<HomePage> {
 
     final LocationSettings settings = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 10,
-      intervalDuration: const Duration(seconds: 3),
+      distanceFilter: 5,
+      intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Journey Tracker Active',
-        notificationText: 'Tracking your delivery distance & route in background',
+        notificationText: 'Tracking your delivery distance & route continuously',
         enableWakeLock: true,
       ),
     );
 
+    await _posSub?.cancel();
     _posSub = Geolocator.getPositionStream(locationSettings: settings).listen((Position pos) {
-      if (pos.accuracy > 20) return;
+      // Allow up to 35m accuracy so 20-50m trips count reliably
+      if (pos.accuracy > 35) return;
 
       final now = DateTime.now();
-      if (_lastPos != null) {
+      if (_lastLat != null && _lastLng != null) {
         final distMeters = Geolocator.distanceBetween(
-          _lastPos!.latitude,
-          _lastPos!.longitude,
+          _lastLat!,
+          _lastLng!,
           pos.latitude,
           pos.longitude,
         );
 
-        if (distMeters >= 10 && (pos.speed >= 0.8 || distMeters >= 25)) {
+        // Count if moved >= 8m (with speed >= 0.5 m/s) OR >= 15m regardless of speed
+        if ((distMeters >= 8 && pos.speed >= 0.5) || distMeters >= 15) {
           setState(() {
             _totalKm += (distMeters / 1000.0);
-            _lastPos = pos;
+            _lastLat = pos.latitude;
+            _lastLng = pos.longitude;
             _lastMoveTime = now;
             _stopRecordedAtLast = false;
             _routePoints.add([pos.latitude, pos.longitude]);
             _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
           });
+          _saveActiveSession();
         } else if (_lastMoveTime != null &&
             !_stopRecordedAtLast &&
             now.difference(_lastMoveTime!).inSeconds >= 120) {
-          // Stopped for 2+ mins -> record a Stop pin
           _stops.add({
-            'lat': _lastPos!.latitude,
-            'lng': _lastPos!.longitude,
+            'lat': _lastLat,
+            'lng': _lastLng,
             'time': DateFormat('hh:mm a').format(now),
           });
           _stopRecordedAtLast = true;
+          _saveActiveSession();
         }
       } else {
         setState(() {
-          _lastPos = pos;
+          _lastLat = pos.latitude;
+          _lastLng = pos.longitude;
           _lastMoveTime = now;
           _routePoints.add([pos.latitude, pos.longitude]);
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
+        _saveActiveSession();
       }
     });
   }
@@ -603,6 +720,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _finishJourney() async {
     await _posSub?.cancel();
     _timer?.cancel();
+    await _clearActiveSession();
 
     final endTime = DateTime.now();
     final durSec = _startTime != null ? endTime.difference(_startTime!).inSeconds : _elapsedSec;
@@ -676,10 +794,9 @@ class _HomePageState extends State<HomePage> {
     }).toList();
   }
 
-  // Generate Bar Chart Data for Weekly / Monthly / Yearly
-  List _buildChartData() {
+  List<ChartBar> _buildChartData() {
     final now = DateTime.now();
-    final List bars = [];
+    final List<ChartBar> bars = [];
 
     if (_filter == 'weekly') {
       for (int i = 6; i >= 0; i--) {
@@ -854,7 +971,7 @@ class _HomePageState extends State<HomePage> {
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      onPressed: _isTracking ? _finishJourney : _startJourney,
+                      onPressed: _isTracking ? _finishJourney : () => _startJourney(),
                       child: Text(
                         _isTracking ? t('finish_btn') : t('start_btn'),
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -1024,7 +1141,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildBarChart(List data, Color bg) {
+  Widget _buildBarChart(List<ChartBar> data, Color bg) {
     double maxKm = 1.0;
     for (final d in data) {
       if ((d['km'] as double) > maxKm) maxKm = d['km'] as double;
@@ -1083,6 +1200,41 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
+// Modern 3D-style Pin Widget
+Widget _build3DPin({required Color topColor, required Color bottomColor, required IconData icon, required String label}) {
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+      ),
+      const SizedBox(height: 2),
+      Container(
+        width: 34,
+        height: 34,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [topColor, bottomColor],
+          ),
+          border: Border.all(color: Colors.white, width: 2.5),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 4)),
+          ],
+        ),
+        child: Icon(icon, color: Colors.white, size: 18),
+      ),
+    ],
+  );
+}
+
 class RouteMapScreen extends StatelessWidget {
   final TripData trip;
   final String title;
@@ -1110,32 +1262,44 @@ class RouteMapScreen extends StatelessWidget {
 
     final List<Marker> markers = [];
     if (points.isNotEmpty) {
-      // Start Pin (Green)
       markers.add(
         Marker(
           point: points.first,
-          width: 36,
-          height: 36,
-          child: const Icon(Icons.play_circle_fill, color: Colors.green, size: 32),
+          width: 60,
+          height: 58,
+          child: _build3DPin(
+            topColor: const Color(0xFF4ADE80),
+            bottomColor: const Color(0xFF15803D),
+            icon: Icons.play_arrow_rounded,
+            label: 'START',
+          ),
         ),
       );
-      // Finish Pin (Red)
       markers.add(
         Marker(
           point: points.last,
-          width: 36,
-          height: 36,
-          child: const Icon(Icons.flag_circle, color: Colors.red, size: 32),
+          width: 60,
+          height: 58,
+          child: _build3DPin(
+            topColor: const Color(0xFFF87171),
+            bottomColor: const Color(0xFFB91C1C),
+            icon: Icons.flag_rounded,
+            label: 'FINISH',
+          ),
         ),
       );
-      // Stop Pins (Orange)
       for (final s in rawStops) {
         markers.add(
           Marker(
             point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
-            width: 30,
-            height: 30,
-            child: const Icon(Icons.pause_circle_filled, color: Colors.orange, size: 24),
+            width: 60,
+            height: 58,
+            child: _build3DPin(
+              topColor: const Color(0xFFFBBF24),
+              bottomColor: const Color(0xFFD97706),
+              icon: Icons.pause_rounded,
+              label: s['time'] ?? 'STOP',
+            ),
           ),
         );
       }
@@ -1151,16 +1315,17 @@ class RouteMapScreen extends StatelessWidget {
                 : FlutterMap(
                     options: MapOptions(
                       initialCenter: points[points.length ~/ 2],
-                      initialZoom: 14.5,
+                      initialZoom: 15.5,
                     ),
                     children: [
+                      // Google Maps Road Tiles
                       TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                        urlTemplate: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
                         userAgentPackageName: 'com.rijude.journey_tracker',
                       ),
                       PolylineLayer(
                         polylines: [
-                          Polyline(points: points, color: Colors.red, strokeWidth: 4.5),
+                          Polyline(points: points, color: const Color(0xFFDC2626), strokeWidth: 5.0),
                         ],
                       ),
                       MarkerLayer(markers: markers),
