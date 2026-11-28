@@ -677,9 +677,9 @@ class _HomePageState extends State<HomePage> {
   }
 
   // Generate Bar Chart Data for Weekly / Monthly / Yearly
-  List> _buildChartData() {
+  List _buildChartData() {
     final now = DateTime.now();
-    final List> bars = [];
+    final List bars = [];
 
     if (_filter == 'weekly') {
       for (int i = 6; i >= 0; i--) {
@@ -1024,7 +1024,7 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  Widget _buildBarChart(List> data, Color bg) {
+  Widget _buildBarChart(List data, Color bg) {
     double maxKm = 1.0;
     for (final d in data) {
       if ((d['km'] as double) > maxKm) maxKm = d['km'] as double;
