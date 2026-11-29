@@ -32,6 +32,13 @@ Future<void> openGoogleMapsRoute(double sLat, double sLng, double eLat, double e
   } catch (_) {}
 }
 
+Future<void> openExternalLink(String url) async {
+  final uri = Uri.parse(url);
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
 IconData getParkingIcon(String? type) {
   switch (type) {
     case 'bike':
@@ -801,6 +808,75 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  void _showDeveloperSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.withOpacity(0.4),
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: widget.accentColor, width: 2.5),
+              ),
+              child: const CircleAvatar(
+                radius: 42,
+                backgroundImage: AssetImage('developer.jpg'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('Riju De', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text('App Developer • App Version 1.5', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 14),
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFFE1306C)),
+              title: const Text('Instagram'),
+              subtitle: const Text('@_riju_de'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openExternalLink('https://www.instagram.com/_riju_de/'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.facebook_rounded, color: Color(0xFF1877F2)),
+              title: const Text('Facebook'),
+              subtitle: const Text('Riju De'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openExternalLink('https://www.facebook.com/share/1EkPYfoepD/'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF0000)),
+              title: const Text('YouTube'),
+              subtitle: const Text('@riju_de'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openExternalLink('https://www.youtube.com/@riju_de'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.email_rounded, color: Color(0xFFEA4335)),
+              title: const Text('Gmail'),
+              subtitle: const Text('rijude2002@gmail.com'),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => openExternalLink('mailto:rijude2002@gmail.com'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveActiveSession() async {
     if (!_isTracking || _startTime == null) return;
     final prefs = await SharedPreferences.getInstance();
@@ -1499,9 +1575,34 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 18),
-            const Text('Developed by Riju De', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.grey)),
-            const SizedBox(height: 2),
-            const Text('v1.5', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey)),
+
+            // Clickable Developer Profile Pill & App Version
+            GestureDetector(
+              onTap: _showDeveloperSheet,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(30),
+                  border: Border.all(color: widget.accentColor.withOpacity(0.35)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircleAvatar(
+                      radius: 12,
+                      backgroundImage: AssetImage('developer.jpg'),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text('Developed by Riju De', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 4),
+                    Icon(Icons.info_outline_rounded, size: 15, color: widget.accentColor),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text('App Version 1.5', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey)),
           ],
         ),
       ),
