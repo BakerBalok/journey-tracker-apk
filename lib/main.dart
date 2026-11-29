@@ -25,6 +25,19 @@ Future<void> openGoogleMapsNav(double lat, double lng) async {
   } catch (_) {}
 }
 
+IconData getParkingIcon(String? type) {
+  switch (type) {
+    case 'bike':
+      return Icons.two_wheeler_rounded;
+    case 'car':
+      return Icons.directions_car_rounded;
+    case 'cycle':
+      return Icons.pedal_bike_rounded;
+    default:
+      return Icons.local_parking_rounded;
+  }
+}
+
 const Map<String, Map<String, String>> kTranslations = {
   'en': {
     'name': 'English',
@@ -51,9 +64,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'Delete ALL saved trip history to free up space?',
     'cancel': 'Cancel',
     'confirm': 'Clear',
-    'view_map': 'Tap to view route & navigate',
+    'view_map': 'Tap to view route & preview',
     'route_map': 'Journey Route Map',
-    'no_route': 'No GPS route points saved for this trip.',
+    'live_map': 'Live Travel Preview',
+    'no_route': 'No GPS route points saved yet.',
     'mark_park': 'Mark Parking',
     'go_park': 'Go to Park',
     'park_hist': 'Parking History',
@@ -83,9 +97,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'সব সেভ করা ডেটা কি মুছে ফেলতে চান?',
     'cancel': 'বাতিল',
     'confirm': 'মুছুন',
-    'view_map': 'ম্যাপ ও নেভিগেশন দেখতে ট্যাপ করুন',
+    'view_map': 'ম্যাপ ও প্রিভিউ দেখতে ট্যাপ করুন',
     'route_map': 'জার্নি রুট ম্যাপ',
-    'no_route': 'এই ট্রিপের কোনো ম্যাপ পয়েন্ট সেভ নেই।',
+    'live_map': 'লাইভ ট্রাভেল প্রিভিউ',
+    'no_route': 'এখনো কোনো ম্যাপ পয়েন্ট সেভ হয়নি।',
     'mark_park': 'পার্কিং মার্ক',
     'go_park': 'পার্কিং-এ যান',
     'park_hist': 'পার্কিং হিস্ট্রি',
@@ -115,236 +130,13 @@ const Map<String, Map<String, String>> kTranslations = {
     'clear_confirm': 'क्या आप सभी ट्रिप डेटा हटाना चाहते हैं?',
     'cancel': 'रद्द करें',
     'confirm': 'हटाएं',
-    'view_map': 'मैप देखने के लिए टैप करें',
+    'view_map': 'मैप और प्रीव्यू देखने के लिए टैप करें',
     'route_map': 'यात्रा रूट मैप',
-    'no_route': 'इस ट्रिप के लिए कोई रूट पॉइंट नहीं है।',
+    'live_map': 'लाइव ट्रैवल प्रीव्यू',
+    'no_route': 'अभी कोई रूट पॉइंट नहीं है।',
     'mark_park': 'पार्किंग मार्क',
     'go_park': 'पार्किंग जाएं',
     'park_hist': 'पार्किंग हिस्ट्री',
-  },
-  'mr': {
-    'name': 'मराठी',
-    'title': 'जर्नी ट्रॅकर',
-    'dist': 'एकूण अंतर',
-    'dur': 'कालावधी',
-    'start_time': 'सुरुवातीची वेळ',
-    'start_btn': 'प्रवास सुरू करा',
-    'finish_btn': 'प्रवास समाप्त करा',
-    'daily': 'दैनिक',
-    'weekly': 'साप्ताहिक',
-    'monthly': 'मासिक',
-    'yearly': 'वार्षिक',
-    'total_km': 'एकूण किमी',
-    'total_time': 'एकूण वेळ',
-    'trips': 'ट्रिप्स',
-    'history': 'ट्रिप इतिहास',
-    'clear_all': 'सर्व डेटा हटवा',
-    'no_trips': 'या कालावधीसाठी डेटा नाही.',
-    'delete': 'हटवा',
-    'ready': 'GPS चालू ठेवा आणि सुरू करा.',
-    'tracking': 'बॅकग्राउंडमध्ये ट्रॅकिंग सुरू...',
-    'saved': 'ट्रिप सेव्ह झाली!',
-    'clear_confirm': 'सर्व ट्रिप डेटा हटवायचा का?',
-    'cancel': 'रद्द करा',
-    'confirm': 'हटवा',
-    'view_map': 'नकाशा पाहण्यासाठी टॅप करा',
-    'route_map': 'प्रवास मार्ग नकाशा',
-    'no_route': 'या ट्रिपसाठी नकाशा डेटा नाही.',
-    'mark_park': 'पार्किंग मार्क',
-    'go_park': 'पार्किंगला जा',
-    'park_hist': 'पार्किंग इतिहास',
-  },
-  'te': {
-    'name': 'తెలుగు',
-    'title': 'జర్నీ ట్రాకర్',
-    'dist': 'మొత్తం దూరం',
-    'dur': 'సమయం',
-    'start_time': 'ప్రారంభ సమయం',
-    'start_btn': 'ప్రయాణం ప్రారంభించండి',
-    'finish_btn': 'ప్రయాణం ముగించండి',
-    'daily': 'రోజువారీ',
-    'weekly': 'వారానికి',
-    'monthly': 'నెలవారీ',
-    'yearly': 'వార్షిక',
-    'total_km': 'మొత్తం కి.మీ',
-    'total_time': 'మొత్తం సమయం',
-    'trips': 'ట్రిప్స్',
-    'history': 'ట్రిప్ హిస్టరీ',
-    'clear_all': 'డేటా క్లియర్',
-    'no_trips': 'ఈ కాలానికి ట్రిప్స్ లేవు.',
-    'delete': 'తొలగించు',
-    'ready': 'GPS ఆన్ చేసి ప్రారంభించండి.',
-    'tracking': 'బ్యాక్‌గ్రౌండ్‌లో ట్రాకింగ్ జరుగుతోంది...',
-    'saved': 'ట్రిప్ సేవ్ అయింది!',
-    'clear_confirm': 'మొత్తం డేటాను తొలగించాలా?',
-    'cancel': 'రద్దు',
-    'confirm': 'తొలగించు',
-    'view_map': 'మ్యాప్ చూడటానికి ట్యాప్ చేయండి',
-    'route_map': 'ప్రయాణ మార్గం మ్యాప్',
-    'no_route': 'ఈ ట్రిప్ కోసం మ్యాప్ డేటా లేదు.',
-    'mark_park': 'పార్కింగ్ మార్క్',
-    'go_park': 'పార్కింగ్ వెళ్ళు',
-    'park_hist': 'పార్కింగ్ హిస్టరీ',
-  },
-  'ta': {
-    'name': 'தமிழ்',
-    'title': 'ஜர்னி டிராக்கர்',
-    'dist': 'மொத்த தூரம்',
-    'dur': 'நேரம்',
-    'start_time': 'தொடக்க நேரம்',
-    'start_btn': 'பயணத்தைத் தொடங்கு',
-    'finish_btn': 'பயணத்தை முடி',
-    'daily': 'தினசரி',
-    'weekly': 'வாரம்',
-    'monthly': 'மாதம்',
-    'yearly': 'வருடம்',
-    'total_km': 'மொத்த கி.மீ',
-    'total_time': 'மொத்த நேரம்',
-    'trips': 'பயணங்கள்',
-    'history': 'பயண வரலாறு',
-    'clear_all': 'அனைத்தையும் அழி',
-    'no_trips': 'தரவு எதுவும் இல்லை.',
-    'delete': 'நீக்கு',
-    'ready': 'GPS ஆன் செய்து தொடங்கவும்.',
-    'tracking': 'பின்னணியில் கண்காணிக்கப்படுகிறது...',
-    'saved': 'பயணம் சேமிக்கப்பட்டது!',
-    'clear_confirm': 'அனைத்து தரவையும் அழிக்கவா?',
-    'cancel': 'ரத்து',
-    'confirm': 'அழி',
-    'view_map': 'வரைபடத்தைப் பார்க்க தட்டவும்',
-    'route_map': 'பயண வழி வரைபடம்',
-    'no_route': 'வரைபடத் தரவு இல்லை.',
-    'mark_park': 'பார்க்கிங் மார்க்',
-    'go_park': 'பார்க்கிங் செல்',
-    'park_hist': 'பார்க்கிங் வரலாறு',
-  },
-  'gu': {
-    'name': 'ગુજરાતી',
-    'title': 'જર્ની ટ્રેકર',
-    'dist': 'કુલ અંતર',
-    'dur': 'સમયગાળો',
-    'start_time': 'શરૂઆતનો સમય',
-    'start_btn': 'મુસાફરી શરૂ કરો',
-    'finish_btn': 'મુસાફરી પૂર્ણ કરો',
-    'daily': 'દૈનિક',
-    'weekly': 'સાપ્તાહિક',
-    'monthly': 'માસિક',
-    'yearly': 'વાર્ષિક',
-    'total_km': 'કુલ કિમી',
-    'total_time': 'કુલ સમય',
-    'trips': 'ટ્રિપ્સ',
-    'history': 'ટ્રિપ હિસ્ટ્રી',
-    'clear_all': 'બધો ડેટા કાઢો',
-    'no_trips': 'કોઈ ટ્રિપ નોંધાયેલ નથી.',
-    'delete': 'કાઢી નાખો',
-    'ready': 'GPS ચાલુ રાખો અને શરૂ કરો.',
-    'tracking': 'બેકગ્રાઉન્ડમાં ટ્રેકિંગ ચાલુ છે...',
-    'saved': 'ટ્રિપ સેવ થઈ ગઈ!',
-    'clear_confirm': 'શું તમે બધો ડેટા કાઢી નાખવા માંગો છો?',
-    'cancel': 'રદ કરો',
-    'confirm': 'કાઢો',
-    'view_map': 'નકશો જોવા માટે ટેપ કરો',
-    'route_map': 'મુસાફરી રૂટ મેપ',
-    'no_route': 'કોઈ રૂટ ડેટા ઉપલબ્ધ નથી.',
-    'mark_park': 'પાર્કિંગ માર્ક',
-    'go_park': 'પાર્કિંગ જાઓ',
-    'park_hist': 'પાર્કિંગ હિસ્ટ્રી',
-  },
-  'kn': {
-    'name': 'ಕನ್ನಡ',
-    'title': 'ಜರ್ನಿ ಟ್ರ್ಯಾಕರ್',
-    'dist': 'ಒಟ್ಟು ದೂರ',
-    'dur': 'ಅವಧಿ',
-    'start_time': 'ಪ್ರಾರಂಭದ ಸಮಯ',
-    'start_btn': 'ಪ್ರಯಾಣ ಪ್ರಾರಂಭಿಸಿ',
-    'finish_btn': 'ಪ್ರಯಾಣ ಮುಗಿಸಿ',
-    'daily': 'ದೈನಂದಿನ',
-    'weekly': 'ವಾರದ',
-    'monthly': 'ತಿಂಗಳ',
-    'yearly': 'ವಾರ್ಷಿಕ',
-    'total_km': 'ಒಟ್ಟು ಕಿ.ಮೀ',
-    'total_time': 'ಒಟ್ಟು ಸಮಯ',
-    'trips': 'ಟ್ರಿಪ್ಸ್',
-    'history': 'ಟ್ರಿಪ್ ಇತಿಹಾಸ',
-    'clear_all': 'ಎಲ್ಲಾ ಡೇಟಾ ಅಳಿಸಿ',
-    'no_trips': 'ಯಾವುದೇ ಟ್ರಿಪ್ ದಾಖಲಾಗಿಲ್ಲ.',
-    'delete': 'ಅಳಿಸಿ',
-    'ready': 'GPS ಆನ್ ಮಾಡಿ ಪ್ರಾರಂಭಿಸಿ.',
-    'tracking': 'ಬ್ಯಾಕ್‌ಗ್ರೌಂಡ್ ಟ್ರ್ಯಾಕಿಂಗ್ ಚಾಲನೆಯಲ್ಲಿದೆ...',
-    'saved': 'ಟ್ರಿಪ್ ಉಳಿಸಲಾಗಿದೆ!',
-    'clear_confirm': 'ಎಲ್ಲಾ ಡೇಟಾ ಅಳಿಸಲು ಖಚಿತವೇ?',
-    'cancel': 'ರದ್ದು',
-    'confirm': 'ಅಳಿಸಿ',
-    'view_map': 'ನಕ್ಷೆ ನೋಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
-    'route_map': 'ಪ್ರಯಾಣದ ಮಾರ್ಗ ನಕ್ಷೆ',
-    'no_route': 'ಯಾವುದೇ ಮಾರ್ಗ ಡೇಟಾ ಇಲ್ಲ.',
-    'mark_park': 'ಪಾರ್ಕಿಂಗ್ ಮಾರ್ಕ್',
-    'go_park': 'ಪಾರ್ಕಿಂಗ್ ಹೋಗಿ',
-    'park_hist': 'ಪಾರ್ಕಿಂಗ್ ಇತಿಹಾಸ',
-  },
-  'ml': {
-    'name': 'മലയാളം',
-    'title': 'ജേർണി ട്രാക്കർ',
-    'dist': 'ആകെ ദൂരം',
-    'dur': 'സമയം',
-    'start_time': 'തുടങ്ങിയ സമയം',
-    'start_btn': 'യാത്ര തുടങ്ങുക',
-    'finish_btn': 'യാത്ര അവസാനിപ്പിക്കുക',
-    'daily': 'ദിവസം',
-    'weekly': 'ആഴ്ച',
-    'monthly': 'മാസം',
-    'yearly': 'വർഷം',
-    'total_km': 'ആകെ കി.മീ',
-    'total_time': 'ആകെ സമയം',
-    'trips': 'ട്രിപ്പുകൾ',
-    'history': 'യാത്രാ ചരിത്രം',
-    'clear_all': 'എല്ലാം മായ്ക്കുക',
-    'no_trips': 'ഡാറ്റ ലഭ്യമല്ല.',
-    'delete': 'നീക്കം ചെയ്യുക',
-    'ready': 'GPS ഓൺ ചെയ്ത് തുടങ്ങുക.',
-    'tracking': 'പശ്ചാത്തലത്തിൽ ട്രാക്കിംഗ് നടക്കുന്നു...',
-    'saved': 'ട്രിപ്പ് സേവ് ചെയ്തു!',
-    'clear_confirm': 'എല്ലാ ഡാറ്റയും മായ്ക്കണോ?',
-    'cancel': 'റദ്ദാക്കുക',
-    'confirm': 'മായ്ക്കുക',
-    'view_map': 'മാപ്പ് കാണാൻ ടാപ്പ് ചെയ്യുക',
-    'route_map': 'യാത്രാ റൂട്ട് മാപ്പ്',
-    'no_route': 'റൂട്ട് ഡാറ്റ ലഭ്യമല്ല.',
-    'mark_park': 'പാർക്കിംഗ് മാർക്ക്',
-    'go_park': 'പാർക്കിംഗിലേക്ക്',
-    'park_hist': 'പാർക്കിംഗ് ചരിത്രം',
-  },
-  'pa': {
-    'name': 'ਪੰਜਾਬੀ',
-    'title': 'ਜਰਨੀ ਟਰੈਕਰ',
-    'dist': 'ਕੁੱਲ ਦੂਰੀ',
-    'dur': 'ਸਮਾਂ',
-    'start_time': 'ਸ਼ੁਰੂਆਤੀ ਸਮਾਂ',
-    'start_btn': 'ਯਾਤਰਾ ਸ਼ੁਰੂ ਕਰੋ',
-    'finish_btn': 'ਯਾਤਰਾ ਖਤਮ ਕਰੋ',
-    'daily': 'ਰੋਜ਼ਾਨਾ',
-    'weekly': 'ਹਫ਼ਤਾਵਾਰੀ',
-    'monthly': 'ਮਹੀਨਾਵਾਰ',
-    'yearly': 'ਸਾਲਾਨਾ',
-    'total_km': 'ਕੁੱਲ ਕਿਮੀ',
-    'total_time': 'ਕੁੱਲ ਸਮਾਂ',
-    'trips': 'ਟ੍ਰਿਪਸ',
-    'history': 'ਟ੍ਰਿਪ ਹਿਸਟਰੀ',
-    'clear_all': 'ਸਾਰਾ ਡੇਟਾ ਮਿਟਾਓ',
-    'no_trips': 'ਕੋਈ ਡੇਟਾ ਨਹੀਂ ਮਿਲਿਆ।',
-    'delete': 'ਮਿਟਾਓ',
-    'ready': 'GPS ਚਾਲੂ ਰੱਖੋ ਅਤੇ ਸ਼ੁਰੂ ਕਰੋ।',
-    'tracking': 'ਬੈਕਗ੍ਰਾਊਂਡ ਵਿੱਚ ਟਰੈਕਿੰਗ ਚੱਲ ਰਹੀ ਹੈ...',
-    'saved': 'ਟ੍ਰਿਪ ਸੇਵ ਹੋ ਗਈ!',
-    'clear_confirm': 'ਕੀ ਤੁਸੀਂ ਸਾਰਾ ਡੇਟਾ ਮਿਟਾਉਣਾ ਚਾਹੁੰਦੇ ਹੋ?',
-    'cancel': 'ਰੱਦ ਕਰੋ',
-    'confirm': 'ਮਿਟਾਓ',
-    'view_map': 'ਨਕਸ਼ਾ ਦੇਖਣ ਲਈ ਟੈਪ ਕਰੋ',
-    'route_map': 'ਯਾਤਰਾ ਰੂਟ ਮੈਪ',
-    'no_route': 'ਕੋਈ ਰੂਟ ਡੇਟਾ ਨਹੀਂ ਹੈ।',
-    'mark_park': 'ਪਾਰਕਿੰਗ ਮਾਰਕ',
-    'go_park': 'ਪਾਰਕਿੰਗ ਜਾਓ',
-    'park_hist': 'ਪਾਰਕਿੰਗ ਹਿਸਟਰੀ',
   },
 };
 
@@ -462,7 +254,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
-  static const String _activeKey = 'active_session_v1';
+  static const String _activeKey = 'active_session_v2';
   static const String _parkingKey = 'parking_db_v1';
 
   List<TripData> _trips = [];
@@ -479,9 +271,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _stopRecordedAtLast = false;
   List _routePoints = [];
   List _stops = [];
+  List _tripParkings = [];
   int _elapsedSec = 0;
   String _statusMsg = '';
   bool _gpsDialogOpen = false;
+
+  final ValueNotifier<TripData> _liveNotifier = ValueNotifier<TripData>({});
 
   StreamSubscription<Position>? _posSub;
   StreamSubscription<ServiceStatus>? _gpsSub;
@@ -508,7 +303,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _posSub?.cancel();
     _gpsSub?.cancel();
     _timer?.cancel();
+    _liveNotifier.dispose();
     super.dispose();
+  }
+
+  void _broadcastLive() {
+    _liveNotifier.value = {
+      'isTracking': _isTracking,
+      'distanceKm': double.parse(_totalKm.toStringAsFixed(2)),
+      'durationSec': _elapsedSec,
+      'route': List.from(_routePoints),
+      'stops': List.from(_stops),
+      'parkings': List.from(_tripParkings),
+    };
   }
 
   @override
@@ -531,9 +338,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _checkGpsEnabledPrompt() async {
     final enabled = await Geolocator.isLocationServiceEnabled();
-    if (!enabled) {
-      _showGpsOffDialog();
-    }
+    if (!enabled) _showGpsOffDialog();
   }
 
   Future<void> _showGpsOffDialog() async {
@@ -571,9 +376,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final raw = prefs.getString(_dbKey);
     if (raw != null) {
       final List decoded = jsonDecode(raw);
-      setState(() {
-        _trips = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
-      });
+      setState(() => _trips = decoded.map((e) => Map<String, dynamic>.from(e)).toList());
     }
   }
 
@@ -587,9 +390,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final raw = prefs.getString(_parkingKey);
     if (raw != null) {
       final List decoded = jsonDecode(raw);
-      setState(() {
-        _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
-      });
+      setState(() => _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList());
     }
   }
 
@@ -600,6 +401,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   Future<void> _markParking() async {
     if (!await _requestAllPermissions()) return;
+
+    final String? chosenType = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Select Parking Icon'),
+        content: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [
+            _parkTypeBtn(ctx, 'bike', Icons.two_wheeler_rounded, 'Bike'),
+            _parkTypeBtn(ctx, 'car', Icons.directions_car_rounded, 'Car'),
+            _parkTypeBtn(ctx, 'cycle', Icons.pedal_bike_rounded, 'Cycle'),
+            _parkTypeBtn(ctx, 'p', Icons.local_parking_rounded, 'P'),
+          ],
+        ),
+      ),
+    );
+    if (chosenType == null) return;
+
     setState(() => _isMarkingParking = true);
     try {
       final pos = await Geolocator.getCurrentPosition(
@@ -610,17 +429,23 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         'id': now.millisecondsSinceEpoch,
         'lat': pos.latitude,
         'lng': pos.longitude,
+        'type': chosenType,
         'date': DateFormat('dd MMM yyyy').format(now),
-        'time': DateFormat('hh:mm:ss a').format(now),
+        'time': DateFormat('hh:mm a').format(now),
       };
       setState(() {
         _parkingSpots.insert(0, spot);
+        if (_isTracking) {
+          _tripParkings.add(spot);
+          _saveActiveSession();
+          _broadcastLive();
+        }
         _statusMsg = 'Parking marked at ${spot['time']}';
       });
       await _saveParkingSpots();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Bike Parking #${_parkingSpots.length} saved!')),
+          SnackBar(content: Text('Parking #${_parkingSpots.length} saved!')),
         );
       }
     } catch (_) {
@@ -628,6 +453,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } finally {
       setState(() => _isMarkingParking = false);
     }
+  }
+
+  Widget _parkTypeBtn(BuildContext ctx, String val, IconData icon, String lbl) {
+    return GestureDetector(
+      onTap: () => Navigator.pop(ctx, val),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: Colors.indigo,
+            child: Icon(icon, color: Colors.white),
+          ),
+          const SizedBox(height: 4),
+          Text(lbl, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+        ],
+      ),
+    );
   }
 
   void _showParkingHistorySheet() {
@@ -660,8 +503,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: Colors.blueAccent,
-                              child: Text('#$parkNumber', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                              backgroundColor: Colors.indigo,
+                              child: Icon(getParkingIcon(spot['type']), color: Colors.white, size: 20),
                             ),
                             title: Text('Parking #$parkNumber (${spot['time']})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
                             subtitle: Text('${spot['date']}', style: const TextStyle(fontSize: 12)),
@@ -708,6 +551,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'lastLng': _lastLng,
       'route': _routePoints,
       'stops': _stops,
+      'parkings': _tripParkings,
     };
     await prefs.setString(_activeKey, jsonEncode(data));
   }
@@ -729,6 +573,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _lastLng = (data['lastLng'] as num?)?.toDouble();
         _routePoints = List.from(data['route'] ?? []);
         _stops = List.from(data['stops'] ?? []);
+        _tripParkings = List.from(data['parkings'] ?? []);
         await _startJourney(isResume: true);
       } catch (_) {
         await _clearActiveSession();
@@ -790,6 +635,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _lastLng = null;
       _routePoints = [];
       _stops = [];
+      _tripParkings = [];
       _elapsedSec = 0;
     }
 
@@ -801,30 +647,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     });
 
     await _saveActiveSession();
+    _broadcastLive();
 
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
-        setState(() {
-          _elapsedSec = DateTime.now().difference(_startTime!).inSeconds;
-        });
+        setState(() => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
+        _broadcastLive();
       }
     });
 
     final LocationSettings settings = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
+      distanceFilter: 8,
       intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Journey Tracker Active',
-        notificationText: 'Tracking your delivery distance & route continuously',
+        notificationText: 'Tracking distance & route in background',
         enableWakeLock: true,
+        enableWifiLock: true,
+        setOngoing: true,
       ),
     );
 
     await _posSub?.cancel();
     _posSub = Geolocator.getPositionStream(locationSettings: settings).listen((Position pos) {
-      if (pos.accuracy > 35) return;
+      // Allow up to 65m accuracy so bus/indoor-roof travel doesn't drop distance
+      if (pos.accuracy > 65) return;
 
       final now = DateTime.now();
       if (_lastLat != null && _lastLng != null) {
@@ -835,7 +684,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           pos.longitude,
         );
 
-        if ((distMeters >= 8 && pos.speed >= 0.5) || distMeters >= 15) {
+        // Ignore sudden GPS glitch jumps (> 1.5 km in single update)
+        if (distMeters > 1500) return;
+
+        // Count if moved >= 10m (while moving) OR >= 20m (even if speed unavailable in bus)
+        if ((distMeters >= 10 && pos.speed >= 0.5) || distMeters >= 20) {
           setState(() {
             _totalKm += (distMeters / 1000.0);
             _lastLat = pos.latitude;
@@ -846,10 +699,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
           });
           _saveActiveSession();
+          _broadcastLive();
         } else if (_lastMoveTime != null &&
             !_stopRecordedAtLast &&
             now.difference(_lastMoveTime!).inSeconds >= 75) {
-          // Stopped for 1m 15s (75 seconds) -> record stoppage dot
           _stops.add({
             'lat': _lastLat,
             'lng': _lastLng,
@@ -857,6 +710,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           });
           _stopRecordedAtLast = true;
           _saveActiveSession();
+          _broadcastLive();
         }
       } else {
         setState(() {
@@ -867,6 +721,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
         _saveActiveSession();
+        _broadcastLive();
       }
     });
   }
@@ -888,6 +743,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'distanceKm': double.parse(_totalKm.toStringAsFixed(2)),
       'route': _routePoints,
       'stops': _stops,
+      'parkings': _tripParkings,
     };
 
     setState(() {
@@ -895,6 +751,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _trips.insert(0, trip);
       _statusMsg = '${t('saved')} (${trip['distanceKm']} km)';
     });
+    _broadcastLive();
     await _saveTrips();
   }
 
@@ -1017,7 +874,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final innerColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final filtered = _filteredTrips;
 
-    // Live Total: Completed trips + Ongoing active trip
     final sumKm = filtered.fold<double>(0.0, (p, e) => p + (e['distanceKm'] as num).toDouble()) +
         (_isTracking ? _totalKm : 0.0);
     final sumSec = filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
@@ -1124,21 +980,58 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _isTracking ? Colors.red : widget.accentColor,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+
+                  // Start/Finish Button + Live Map Eye Button
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 52,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _isTracking ? Colors.red : widget.accentColor,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            onPressed: _isTracking ? _finishJourney : () => _startJourney(),
+                            child: Text(
+                              _isTracking ? t('finish_btn') : t('start_btn'),
+                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
                       ),
-                      onPressed: _isTracking ? _finishJourney : () => _startJourney(),
-                      child: Text(
-                        _isTracking ? t('finish_btn') : t('start_btn'),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        height: 52,
+                        width: 56,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: innerColor,
+                            foregroundColor: widget.accentColor,
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(color: widget.accentColor, width: 1.5),
+                            ),
+                          ),
+                          onPressed: () {
+                            _broadcastLive();
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => LiveMapScreen(
+                                  liveNotifier: _liveNotifier,
+                                  title: t('live_map'),
+                                  accentColor: widget.accentColor,
+                                ),
+                              ),
+                            );
+                          },
+                          child: const Icon(Icons.visibility_rounded, size: 26),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Text(
@@ -1322,7 +1215,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                   const SizedBox(height: 3),
                                   Row(
                                     children: [
-                                      Icon(Icons.map, size: 13, color: widget.accentColor),
+                                      Icon(Icons.play_circle_outline, size: 14, color: widget.accentColor),
                                       const SizedBox(width: 4),
                                       Text(t('view_map'), style: TextStyle(fontSize: 11, color: widget.accentColor)),
                                     ],
@@ -1475,7 +1368,141 @@ double _calcBearing(LatLng start, LatLng end) {
   return math.atan2(y, x);
 }
 
-class RouteMapScreen extends StatelessWidget {
+// Live Map Preview Screen (Opened from Eye Button)
+class LiveMapScreen extends StatelessWidget {
+  final ValueNotifier<TripData> liveNotifier;
+  final String title;
+  final Color accentColor;
+
+  const LiveMapScreen({
+    super.key,
+    required this.liveNotifier,
+    required this.title,
+    required this.accentColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: ValueListenableBuilder<TripData>(
+        valueListenable: liveNotifier,
+        builder: (context, data, _) {
+          final List rawRoute = (data['route'] as List?) ?? [];
+          final List rawStops = (data['stops'] as List?) ?? [];
+          final List rawParks = (data['parkings'] as List?) ?? [];
+          final double km = (data['distanceKm'] as num?)?.toDouble() ?? 0.0;
+          final int sec = (data['durationSec'] as int?) ?? 0;
+
+          final List<LatLng> points = rawRoute
+              .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+              .toList();
+
+          if (points.isEmpty) {
+            return const Center(
+              child: Text('Start your journey to see live route on map.', style: TextStyle(color: Colors.grey)),
+            );
+          }
+
+          final List<Marker> markers = [];
+          for (final s in rawStops) {
+            markers.add(
+              Marker(
+                point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
+                width: 64,
+                height: 36,
+                child: _buildStopDot(s['time'] ?? 'STOP'),
+              ),
+            );
+          }
+          for (final pk in rawParks) {
+            markers.add(
+              Marker(
+                point: LatLng((pk['lat'] as num).toDouble(), (pk['lng'] as num).toDouble()),
+                width: 60,
+                height: 58,
+                child: _build3DPin(
+                  topColor: const Color(0xFF6366F1),
+                  bottomColor: const Color(0xFF312E81),
+                  icon: getParkingIcon(pk['type']),
+                  label: pk['time'] ?? 'PARK',
+                ),
+              ),
+            );
+          }
+
+          markers.add(
+            Marker(
+              point: points.first,
+              width: 60,
+              height: 58,
+              child: _build3DPin(
+                topColor: const Color(0xFF4ADE80),
+                bottomColor: const Color(0xFF15803D),
+                icon: Icons.play_arrow_rounded,
+                label: 'START',
+              ),
+            ),
+          );
+
+          final double angle = points.length >= 2 ? _calcBearing(points[points.length - 2], points.last) : 0.0;
+          markers.add(
+            Marker(
+              point: points.last,
+              width: 40,
+              height: 40,
+              child: Transform.rotate(
+                angle: angle,
+                child: const Icon(Icons.navigation, color: Color(0xFFDC2626), size: 34),
+              ),
+            ),
+          );
+
+          final h = (sec ~/ 3600).toString().padLeft(2, '0');
+          final m = ((sec % 3600) ~/ 60).toString().padLeft(2, '0');
+          final s = (sec % 60).toString().padLeft(2, '0');
+
+          return Column(
+            children: [
+              Expanded(
+                child: FlutterMap(
+                  options: MapOptions(initialCenter: points.last, initialZoom: 16.0),
+                  children: [
+                    TileLayer(
+                      urlTemplate: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                      userAgentPackageName: 'com.rijude.journey_tracker',
+                    ),
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(points: points, color: const Color(0xFF0284C7), strokeWidth: 5.5),
+                      ],
+                    ),
+                    MarkerLayer(markers: markers),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(14),
+                color: Theme.of(context).cardColor,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    Text('${km.toStringAsFixed(2)} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    Text('$h:$m:$s', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    const Text('LIVE', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.red)),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// Saved Route Map Screen with Moving Arrow Preview Animation
+class RouteMapScreen extends StatefulWidget {
   final TripData trip;
   final String title;
   final String noRouteMsg;
@@ -1490,6 +1517,63 @@ class RouteMapScreen extends StatelessWidget {
     required this.accentColor,
     required this.durationText,
   });
+
+  @override
+  State<RouteMapScreen> createState() => _RouteMapScreenState();
+}
+
+class _RouteMapScreenState extends State<RouteMapScreen> {
+  final MapController _mapCtrl = MapController();
+  late List<LatLng> _allPoints;
+  late List _rawStops;
+  late List _rawParks;
+
+  Timer? _animTimer;
+  bool _isPlaying = false;
+  int _animIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final List rawRoute = (widget.trip['route'] as List?) ?? [];
+    _rawStops = (widget.trip['stops'] as List?) ?? [];
+    _rawParks = (widget.trip['parkings'] as List?) ?? [];
+    _allPoints = rawRoute
+        .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+        .toList();
+    _animIndex = _allPoints.isNotEmpty ? _allPoints.length - 1 : 0;
+  }
+
+  @override
+  void dispose() {
+    _animTimer?.cancel();
+    super.dispose();
+  }
+
+  void _togglePreview() {
+    if (_allPoints.length < 2) return;
+    if (_isPlaying) {
+      _animTimer?.cancel();
+      setState(() => _isPlaying = false);
+      return;
+    }
+
+    setState(() {
+      _isPlaying = true;
+      if (_animIndex >= _allPoints.length - 1) _animIndex = 0;
+    });
+
+    final int stepMs = math.max(60, math.min(350, (8000 / _allPoints.length).round()));
+    _animTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
+      if (_animIndex < _allPoints.length - 1) {
+        setState(() => _animIndex++);
+        _mapCtrl.move(_allPoints[_animIndex], _mapCtrl.camera.zoom);
+      } else {
+        timer.cancel();
+        setState(() => _isPlaying = false);
+      }
+    });
+  }
 
   void _showNavigateDialog(BuildContext context, LatLng startPt, LatLng endPt) {
     showDialog(
@@ -1519,37 +1603,11 @@ class RouteMapScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final List rawRoute = (trip['route'] as List?) ?? [];
-    final List rawStops = (trip['stops'] as List?) ?? [];
-
-    final List<LatLng> points = rawRoute
-        .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
-        .toList();
-
+    final visiblePoints = _allPoints.isEmpty ? <LatLng>[] : _allPoints.sublist(0, _animIndex + 1);
     final List<Marker> markers = [];
-    if (points.isNotEmpty) {
-      // Directional Arrows along the route
-      final int step = math.max(1, (points.length / 10).floor());
-      for (int i = 0; i < points.length - 1; i += step) {
-        final p1 = points[i];
-        final p2 = points[i + 1];
-        final mid = LatLng((p1.latitude + p2.latitude) / 2, (p1.longitude + p2.longitude) / 2);
-        final angle = _calcBearing(p1, p2);
-        markers.add(
-          Marker(
-            point: mid,
-            width: 24,
-            height: 24,
-            child: Transform.rotate(
-              angle: angle,
-              child: const Icon(Icons.navigation, color: Color(0xFF991B1B), size: 18),
-            ),
-          ),
-        );
-      }
 
-      // Stoppage Dots with Time
-      for (final s in rawStops) {
+    if (visiblePoints.isNotEmpty) {
+      for (final s in _rawStops) {
         markers.add(
           Marker(
             point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
@@ -1560,10 +1618,25 @@ class RouteMapScreen extends StatelessWidget {
         );
       }
 
-      // Start & Finish 3D Pins
+      for (final pk in _rawParks) {
+        markers.add(
+          Marker(
+            point: LatLng((pk['lat'] as num).toDouble(), (pk['lng'] as num).toDouble()),
+            width: 60,
+            height: 58,
+            child: _build3DPin(
+              topColor: const Color(0xFF6366F1),
+              bottomColor: const Color(0xFF312E81),
+              icon: getParkingIcon(pk['type']),
+              label: pk['time'] ?? 'PARK',
+            ),
+          ),
+        );
+      }
+
       markers.add(
         Marker(
-          point: points.first,
+          point: _allPoints.first,
           width: 60,
           height: 58,
           child: _build3DPin(
@@ -1574,41 +1647,73 @@ class RouteMapScreen extends StatelessWidget {
           ),
         ),
       );
-      markers.add(
-        Marker(
-          point: points.last,
-          width: 60,
-          height: 58,
-          child: _build3DPin(
-            topColor: const Color(0xFFF87171),
-            bottomColor: const Color(0xFFB91C1C),
-            icon: Icons.flag_rounded,
-            label: 'FINISH',
+
+      if (_animIndex == _allPoints.length - 1 && !_isPlaying) {
+        markers.add(
+          Marker(
+            point: _allPoints.last,
+            width: 60,
+            height: 58,
+            child: _build3DPin(
+              topColor: const Color(0xFFF87171),
+              bottomColor: const Color(0xFFB91C1C),
+              icon: Icons.flag_rounded,
+              label: 'FINISH',
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        // Moving Red Arrow during Preview Animation
+        final double angle = visiblePoints.length >= 2
+            ? _calcBearing(visiblePoints[visiblePoints.length - 2], visiblePoints.last)
+            : 0.0;
+        markers.add(
+          Marker(
+            point: visiblePoints.last,
+            width: 44,
+            height: 44,
+            child: Transform.rotate(
+              angle: angle,
+              child: const Icon(Icons.navigation, color: Color(0xFFDC2626), size: 36),
+            ),
+          ),
+        );
+      }
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(widget.title),
         actions: [
-          if (points.isNotEmpty)
+          if (_allPoints.isNotEmpty)
             TextButton.icon(
-              onPressed: () => _showNavigateDialog(context, points.first, points.last),
+              onPressed: () => _showNavigateDialog(context, _allPoints.first, _allPoints.last),
               icon: const Icon(Icons.navigation_rounded),
               label: const Text('Navigate'),
             ),
         ],
       ),
+      floatingActionButton: _allPoints.length >= 2
+          ? Padding(
+              padding: const EdgeInsets.only(bottom: 72),
+              child: FloatingActionButton.extended(
+                onPressed: _togglePreview,
+                backgroundColor: _isPlaying ? Colors.red : widget.accentColor,
+                foregroundColor: Colors.white,
+                icon: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                label: Text(_isPlaying ? 'Pause' : 'Preview'),
+              ),
+            )
+          : null,
       body: Column(
         children: [
           Expanded(
-            child: points.isEmpty
-                ? Center(child: Text(noRouteMsg, style: const TextStyle(color: Colors.grey)))
+            child: _allPoints.isEmpty
+                ? Center(child: Text(widget.noRouteMsg, style: const TextStyle(color: Colors.grey)))
                 : FlutterMap(
+                    mapController: _mapCtrl,
                     options: MapOptions(
-                      initialCenter: points[points.length ~/ 2],
+                      initialCenter: _allPoints[_allPoints.length ~/ 2],
                       initialZoom: 15.5,
                     ),
                     children: [
@@ -1618,7 +1723,7 @@ class RouteMapScreen extends StatelessWidget {
                       ),
                       PolylineLayer(
                         polylines: [
-                          Polyline(points: points, color: const Color(0xFFDC2626), strokeWidth: 5.0),
+                          Polyline(points: visiblePoints, color: const Color(0xFF0284C7), strokeWidth: 5.5),
                         ],
                       ),
                       MarkerLayer(markers: markers),
@@ -1633,19 +1738,19 @@ class RouteMapScreen extends StatelessWidget {
               children: [
                 Column(
                   children: [
-                    Text('${trip['distanceKm']} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    Text('${widget.trip['distanceKm']} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
                     const Text('Distance', style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
-                    Text(durationText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: accentColor)),
+                    Text(widget.durationText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
                     const Text('Duration', style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
-                    Text('${rawStops.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.orange)),
+                    Text('${_rawStops.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.orange)),
                     const Text('Stops', style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
