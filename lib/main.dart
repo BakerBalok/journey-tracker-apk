@@ -14,7 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '1.8';
+const String kCurrentVersion = '1.9';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -131,6 +131,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'Mark Parking',
     'go_park': 'Go to Park',
     'park_hist': 'Parking History',
+    'nav_home': 'Home',
+    'nav_nearby': 'Nearby',
+    'nav_profile': 'Profile',
+    'nav_settings': 'Settings',
   },
   'bn': {
     'name': 'বাংলা',
@@ -164,6 +168,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'পার্কিং মার্ক',
     'go_park': 'পার্কিং-এ যান',
     'park_hist': 'পার্কিং হিস্ট্রি',
+    'nav_home': 'হোম',
+    'nav_nearby': 'নিয়ারবাই',
+    'nav_profile': 'প্রোফাইল',
+    'nav_settings': 'সেটিংস',
   },
   'hi': {
     'name': 'हिन्दी',
@@ -198,6 +206,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'पार्किंग मार्क',
     'go_park': 'पार्किंग जाएं',
     'park_hist': 'पार्किंग हिस्ट्री',
+    'nav_home': 'होम',
+    'nav_nearby': 'नियरबाय',
+    'nav_profile': 'प्रोफाइल',
+    'nav_settings': 'सेटिंग्स',
   },
   'mr': {
     'name': 'मराठी',
@@ -231,6 +243,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'पार्किंग मार्क',
     'go_park': 'पार्किंगला जा',
     'park_hist': 'पार्किंग इतिहास',
+    'nav_home': 'होम',
+    'nav_nearby': 'जवळपास',
+    'nav_profile': 'प्रोफाइल',
+    'nav_settings': 'सेटिंग्ज',
   },
   'te': {
     'name': 'తెలుగు',
@@ -264,6 +280,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'పార్కింగ్ మార్క్',
     'go_park': 'పార్కింగ్ వెళ్ళు',
     'park_hist': 'పార్కింగ్ హిస్టరీ',
+    'nav_home': 'హోమ్',
+    'nav_nearby': 'సమీపంలో',
+    'nav_profile': 'ప్రొఫైల్',
+    'nav_settings': 'సెట్టింగ్స్',
   },
   'ta': {
     'name': 'தமிழ்',
@@ -297,6 +317,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'பார்க்கிங் மார்க்',
     'go_park': 'பார்க்கிங் செல்',
     'park_hist': 'பார்க்கிங் வரலாறு',
+    'nav_home': 'முகப்பு',
+    'nav_nearby': 'அருகில்',
+    'nav_profile': 'சுயவிவரம்',
+    'nav_settings': 'அமைப்புகள்',
   },
   'gu': {
     'name': 'ગુજરાતી',
@@ -330,6 +354,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'પાર્કિંગ માર્ક',
     'go_park': 'પાર્કિંગ જાઓ',
     'park_hist': 'પાર્કિંગ હિસ્ટ્રી',
+    'nav_home': 'હોમ',
+    'nav_nearby': 'નજીકમાં',
+    'nav_profile': 'પ્રોફાઇલ',
+    'nav_settings': 'સેટિંગ્સ',
   },
   'kn': {
     'name': 'ಕನ್ನಡ',
@@ -363,6 +391,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'ಪಾರ್ಕಿಂಗ್ ಮಾರ್ಕ್',
     'go_park': 'ಪಾರ್ಕಿಂಗ್ ಹೋಗಿ',
     'park_hist': 'ಪಾರ್ಕಿಂಗ್ ಇತಿಹಾಸ',
+    'nav_home': 'ಹೋಮ್',
+    'nav_nearby': 'ಹತ್ತಿರದ',
+    'nav_profile': 'ಪ್ರೊಫೈಲ್',
+    'nav_settings': 'ಸೆಟ್ಟಿಂಗ್ಸ್',
   },
   'ml': {
     'name': 'മലയാളം',
@@ -396,6 +428,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'പാർക്കിംഗ് മാർക്ക്',
     'go_park': 'പാർക്കിംഗിലേക്ക്',
     'park_hist': 'പാർക്കിംഗ് ചരിത്രം',
+    'nav_home': 'ഹോം',
+    'nav_nearby': 'അടുത്തുള്ള',
+    'nav_profile': 'പ്രൊഫൈൽ',
+    'nav_settings': 'സെറ്റിംഗ്സ്',
   },
   'pa': {
     'name': 'ਪੰਜਾਬੀ',
@@ -429,6 +465,10 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'ਪਾਰਕਿੰਗ ਮਾਰਕ',
     'go_park': 'ਪਾਰਕਿੰਗ ਜਾਓ',
     'park_hist': 'ਪਾਰਕਿੰਗ ਹਿਸਟਰੀ',
+    'nav_home': 'ਹੋਮ',
+    'nav_nearby': 'ਨੇੜੇ',
+    'nav_profile': 'ਪ੍ਰੋਫਾਈਲ',
+    'nav_settings': 'ਸੈਟਿੰਗਜ਼',
   },
 };
 
@@ -515,10 +555,11 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
             ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF0F172A),
       ),
-      home: HomePage(
+      home: MainShell(
         accentColor: accent,
         colorIndex: _colorIndex,
         lang: _lang,
+        themeMode: _themeMode,
         onToggleTheme: _toggleTheme,
         onSelectColor: _setColor,
         onSelectLang: _setLang,
@@ -527,35 +568,51 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
   }
 }
 
-class HomePage extends StatefulWidget {
+class MainShell extends StatefulWidget {
   final Color accentColor;
   final int colorIndex;
   final String lang;
+  final ThemeMode themeMode;
   final Function(Brightness) onToggleTheme;
   final Function(int) onSelectColor;
   final Function(String) onSelectLang;
 
-  const HomePage({
+  const MainShell({
     super.key,
     required this.accentColor,
     required this.colorIndex,
     required this.lang,
+    required this.themeMode,
     required this.onToggleTheme,
     required this.onSelectColor,
     required this.onSelectLang,
   });
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  State<MainShell> createState() => _MainShellState();
 }
 
-class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
+class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
   static const String _activeKey = 'active_session_v2';
   static const String _parkingKey = 'parking_db_v1';
+  static const String _profileKey = 'rider_profile_v1';
+
+  int _navIndex = 0;
 
   List<TripData> _trips = [];
   List<TripData> _parkingSpots = [];
+  TripData _profile = {
+    'name': '',
+    'phone': '',
+    'vehicleType': 'Bike',
+    'vehicleNo': '',
+    'bloodGroup': 'O+',
+    'emergencyPhone': '',
+    'dailyGoalKm': 50.0,
+    'costPerKm': 2.0,
+  };
+
   String _filter = 'daily';
 
   bool _isTracking = false;
@@ -575,6 +632,14 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   bool _gpsDialogOpen = false;
 
   final ValueNotifier<TripData> _liveNotifier = ValueNotifier<TripData>({});
+
+  // Profile Controllers
+  final TextEditingController _nameCtrl = TextEditingController();
+  final TextEditingController _phoneCtrl = TextEditingController();
+  final TextEditingController _vehicleNoCtrl = TextEditingController();
+  final TextEditingController _emergencyCtrl = TextEditingController();
+  final TextEditingController _goalKmCtrl = TextEditingController(text: '50');
+  final TextEditingController _costKmCtrl = TextEditingController(text: '2.0');
 
   StreamSubscription<Position>? _posSub;
   StreamSubscription<ServiceStatus>? _gpsSub;
@@ -603,7 +668,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _gpsSub?.cancel();
     _timer?.cancel();
     _liveNotifier.dispose();
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _vehicleNoCtrl.dispose();
+    _emergencyCtrl.dispose();
+    _goalKmCtrl.dispose();
+    _costKmCtrl.dispose();
     super.dispose();
+  }
+
+  void _syncProfileControllers() {
+    _nameCtrl.text = (_profile['name'] ?? '').toString();
+    _phoneCtrl.text = (_profile['phone'] ?? '').toString();
+    _vehicleNoCtrl.text = (_profile['vehicleNo'] ?? '').toString();
+    _emergencyCtrl.text = (_profile['emergencyPhone'] ?? '').toString();
+    _goalKmCtrl.text = (_profile['dailyGoalKm'] ?? 50.0).toString();
+    _costKmCtrl.text = (_profile['costPerKm'] ?? 2.0).toString();
   }
 
   bool _isNewerVersion(String latest, String current) {
@@ -709,6 +789,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final payload = jsonEncode({
         'trips': _trips,
         'parkings': _parkingSpots,
+        'profile': _profile,
       });
       await file.writeAsString(payload);
     } catch (_) {}
@@ -727,6 +808,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     final rawTrips = prefs.getString(_dbKey);
     final rawParks = prefs.getString(_parkingKey);
+    final rawProf = prefs.getString(_profileKey);
 
     if (rawTrips != null) {
       final List decoded = jsonDecode(rawTrips);
@@ -735,6 +817,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (rawParks != null) {
       final List decoded = jsonDecode(rawParks);
       _parkingSpots = decoded.map((e) => TripData.from(e)).toList();
+    }
+    if (rawProf != null) {
+      _profile = TripData.from(jsonDecode(rawProf));
     }
 
     if (_trips.isEmpty && _parkingSpots.isEmpty) {
@@ -755,10 +840,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 .toList();
             await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
           }
+          if (backup['profile'] is Map) {
+            _profile = TripData.from(backup['profile']);
+            await prefs.setString(_profileKey, jsonEncode(_profile));
+          }
         }
       } catch (_) {}
     }
 
+    _syncProfileControllers();
     if (mounted) setState(() {});
   }
 
@@ -772,6 +862,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
     await _writeDeviceBackup();
+  }
+
+  Future<void> _saveProfile() async {
+    setState(() {
+      _profile['name'] = _nameCtrl.text.trim();
+      _profile['phone'] = _phoneCtrl.text.trim();
+      _profile['vehicleNo'] = _vehicleNoCtrl.text.trim().toUpperCase();
+      _profile['emergencyPhone'] = _emergencyCtrl.text.trim();
+      _profile['dailyGoalKm'] =
+          double.tryParse(_goalKmCtrl.text.trim()) ?? 50.0;
+      _profile['costPerKm'] = double.tryParse(_costKmCtrl.text.trim()) ?? 2.0;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_profileKey, jsonEncode(_profile));
+    await _writeDeviceBackup();
+    if (mounted) {
+      FocusScope.of(context).unfocus();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Rider Profile saved successfully!')),
+      );
+    }
   }
 
   void _broadcastLive() {
@@ -931,6 +1042,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       builder: (ctx) => _SosSheetContent(
         lastLat: _lastLat,
         lastLng: _lastLng,
+        profile: _profile,
       ),
     );
   }
@@ -1182,126 +1294,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 52,
-            height: 52,
+            width: 50,
+            height: 50,
             decoration: BoxDecoration(
               color: color.withOpacity(0.14),
               shape: BoxShape.circle,
               border: Border.all(color: color, width: 1.8),
             ),
-            child: Icon(icon, color: color, size: 26),
+            child: Icon(icon, color: color, size: 25),
           ),
           const SizedBox(height: 6),
           Text(label,
               style:
                   const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         ],
-      ),
-    );
-  }
-
-  void _showDeveloperSheet() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: widget.accentColor, width: 2.5),
-              ),
-              child: const CircleAvatar(
-                radius: 42,
-                backgroundImage: AssetImage('developer.jpg'),
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text('Riju De',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const Text('App Developer • $kAppVersion',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _roundSocialButton(
-                  icon: Icons.camera_alt_rounded,
-                  color: const Color(0xFFE1306C),
-                  label: 'Instagram',
-                  onTap: () =>
-                      openExternalLink('https://www.instagram.com/_riju_de/'),
-                ),
-                _roundSocialButton(
-                  icon: Icons.facebook_rounded,
-                  color: const Color(0xFF1877F2),
-                  label: 'Facebook',
-                  onTap: () => openExternalLink(
-                      'https://www.facebook.com/share/1EkPYfoepD/'),
-                ),
-                _roundSocialButton(
-                  icon: Icons.play_circle_fill_rounded,
-                  color: const Color(0xFFFF0000),
-                  label: 'YouTube',
-                  onTap: () =>
-                      openExternalLink('https://www.youtube.com/@riju_de'),
-                ),
-                _roundSocialButton(
-                  icon: Icons.email_rounded,
-                  color: const Color(0xFFEA4335),
-                  label: 'Gmail',
-                  onTap: () => openExternalLink('mailto:rijude2002@gmail.com'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF5F259F),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _showDonateDialog();
-                },
-                icon: const Icon(Icons.coffee_rounded),
-                label: const Text('Buy Me a Coffee / Donate (UPI)',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextButton.icon(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _checkForAppUpdate(manual: true);
-              },
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Check for Updates'),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1551,6 +1557,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }).toList();
   }
 
+  double get _todayTotalKm {
+    final now = DateTime.now();
+    double km = 0.0;
+    for (final item in _trips) {
+      final d = DateTime.parse(item['dateISO']);
+      if (d.year == now.year && d.month == now.month && d.day == now.day) {
+        km += (item['distanceKm'] as num).toDouble();
+      }
+    }
+    if (_isTracking) km += _totalKm;
+    return km;
+  }
+
   List<ChartBar> _buildChartData() {
     final now = DateTime.now();
     final List<ChartBar> bars = [];
@@ -1632,28 +1651,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
     final innerColor =
         isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
-    final filtered = _filteredTrips;
 
-    final sumKm = filtered.fold<double>(
-            0.0, (p, e) => p + (e['distanceKm'] as num).toDouble()) +
-        (_isTracking ? _totalKm : 0.0);
-    final sumSec =
-        filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
-            (_isTracking ? _elapsedSec : 0);
-    final chartData = _buildChartData();
+    final String appBarTitle = _navIndex == 0
+        ? t('title')
+        : _navIndex == 1
+            ? 'Nearby Rider Utilities'
+            : _navIndex == 2
+                ? 'Rider Profile'
+                : 'App Settings';
 
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: Text(
-          t('title'),
+          appBarTitle,
           style:
               TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red.shade600,
@@ -1670,466 +1688,923 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
             ),
           ),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.translate),
-            onSelected: widget.onSelectLang,
-            itemBuilder: (_) => kTranslations.entries
-                .map((e) =>
-                    PopupMenuItem(value: e.key, child: Text(e.value['name']!)))
-                .toList(),
-          ),
           IconButton(
             icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
             onPressed: () => widget.onToggleTheme(Theme.of(context).brightness),
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        child: Column(
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(kAccentColors.length, (idx) {
-                final selected = idx == widget.colorIndex;
-                return GestureDetector(
-                  onTap: () => widget.onSelectColor(idx),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    width: selected ? 28 : 22,
-                    height: selected ? 28 : 22,
-                    decoration: BoxDecoration(
-                      color: kAccentColors[idx],
-                      shape: BoxShape.circle,
-                      border: selected
-                          ? Border.all(
-                              color: isDark ? Colors.white : Colors.black,
-                              width: 2.5)
-                          : null,
-                    ),
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 14),
+      body: IndexedStack(
+        index: _navIndex,
+        children: [
+          _buildHomeTab(isDark, cardColor, innerColor),
+          _NearbyTabView(
+            accentColor: widget.accentColor,
+            isDark: isDark,
+            initialLat: _lastLat,
+            initialLng: _lastLng,
+          ),
+          _buildProfileTab(cardColor, innerColor),
+          _buildSettingsTab(isDark, cardColor, innerColor),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _navIndex,
+        indicatorColor: widget.accentColor.withOpacity(0.18),
+        onDestinationSelected: (idx) => setState(() => _navIndex = idx),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: widget.accentColor),
+            label: t('nav_home'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.explore_outlined),
+            selectedIcon:
+                Icon(Icons.explore_rounded, color: widget.accentColor),
+            label: t('nav_nearby'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded, color: widget.accentColor),
+            label: t('nav_profile'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon:
+                Icon(Icons.settings_rounded, color: widget.accentColor),
+            label: t('nav_settings'),
+          ),
+        ],
+      ),
+    );
+  }
 
-            // Live Tracking Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                              color: innerColor,
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Column(
-                            children: [
-                              Text(t('dist'),
-                                  style: const TextStyle(
-                                      fontSize: 12, color: Colors.grey)),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${_totalKm.toStringAsFixed(2)} km',
-                                style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: widget.accentColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                              color: innerColor,
-                              borderRadius: BorderRadius.circular(12)),
-                          child: Column(
-                            children: [
-                              Text(t('dur'),
-                                  style: const TextStyle(
-                                      fontSize: 12, color: Colors.grey)),
-                              const SizedBox(height: 4),
-                              Text(
-                                _fmtHMS(_elapsedSec),
-                                style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.bold,
-                                    color: widget.accentColor),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    '${t('start_time')}: ${_startTime != null ? DateFormat('hh:mm:ss a').format(_startTime!) : '--:--:--'}',
-                    style: const TextStyle(fontSize: 13, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: SizedBox(
-                          height: 52,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor:
-                                  _isTracking ? Colors.red : widget.accentColor,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
+  Widget _buildHomeTab(bool isDark, Color cardColor, Color innerColor) {
+    final filtered = _filteredTrips;
+    final sumKm = filtered.fold<double>(
+            0.0, (p, e) => p + (e['distanceKm'] as num).toDouble()) +
+        (_isTracking ? _totalKm : 0.0);
+    final sumSec =
+        filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
+            (_isTracking ? _elapsedSec : 0);
+    final chartData = _buildChartData();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        children: [
+          // Live Tracking Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                            color: innerColor,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Column(
+                          children: [
+                            Text(t('dist'),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey)),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_totalKm.toStringAsFixed(2)} km',
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: widget.accentColor),
                             ),
-                            onPressed: _isTracking
-                                ? _finishJourney
-                                : () => _startJourney(),
-                            child: Text(
-                              _isTracking ? t('finish_btn') : t('start_btn'),
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      SizedBox(
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                            color: innerColor,
+                            borderRadius: BorderRadius.circular(12)),
+                        child: Column(
+                          children: [
+                            Text(t('dur'),
+                                style: const TextStyle(
+                                    fontSize: 12, color: Colors.grey)),
+                            const SizedBox(height: 4),
+                            Text(
+                              _fmtHMS(_elapsedSec),
+                              style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: widget.accentColor),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '${t('start_time')}: ${_startTime != null ? DateFormat('hh:mm:ss a').format(_startTime!) : '--:--:--'}',
+                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
                         height: 52,
-                        width: 56,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: innerColor,
-                            foregroundColor: widget.accentColor,
-                            padding: EdgeInsets.zero,
+                            backgroundColor:
+                                _isTracking ? Colors.red : widget.accentColor,
+                            foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                  color: widget.accentColor, width: 1.5),
-                            ),
+                                borderRadius: BorderRadius.circular(14)),
                           ),
-                          onPressed: () {
-                            _broadcastLive();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => LiveMapScreen(
-                                  liveNotifier: _liveNotifier,
-                                  title: t('live_map'),
-                                  accentColor: widget.accentColor,
-                                ),
-                              ),
-                            );
-                          },
-                          child: const Icon(Icons.visibility_rounded, size: 26),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _statusMsg.isEmpty ? t('ready') : _statusMsg,
-                    style: TextStyle(fontSize: 12, color: widget.accentColor),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Bike Parking Card
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.06), blurRadius: 8)
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.indigo,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: _isMarkingParking ? null : _markParking,
-                      icon: const Icon(Icons.local_parking, size: 18),
-                      label: Text(_isMarkingParking ? '...' : t('mark_park'),
-                          style: const TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                      onPressed: _parkingSpots.isEmpty
-                          ? null
-                          : () => openGoogleMapsNav(
-                                (_parkingSpots.first['lat'] as num).toDouble(),
-                                (_parkingSpots.first['lng'] as num).toDouble(),
-                              ),
-                      icon: const Icon(Icons.directions_bike, size: 18),
-                      label: Text(t('go_park'),
-                          style: const TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  IconButton(
-                    tooltip: t('park_hist'),
-                    icon: Icon(Icons.history, color: widget.accentColor),
-                    onPressed: _showParkingHistorySheet,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Summary & Bar Chart Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: ['daily', 'weekly', 'monthly', 'yearly'].map((f) {
-                      final active = _filter == f;
-                      return Expanded(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _filter = f),
-                          child: Container(
-                            margin: const EdgeInsets.symmetric(horizontal: 3),
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                            decoration: BoxDecoration(
-                              color: active ? widget.accentColor : innerColor,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              t(f),
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: active ? Colors.white : Colors.grey,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      _sumBox(
-                          innerColor, sumKm.toStringAsFixed(2), t('total_km')),
-                      const SizedBox(width: 8),
-                      _sumBox(innerColor, _fmtHMSText(sumSec), t('total_time')),
-                      const SizedBox(width: 8),
-                      _sumBox(innerColor, '${filtered.length}', t('trips')),
-                    ],
-                  ),
-                  if (_filter != 'daily' && chartData.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    _buildBarChart(chartData, innerColor),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Trip History Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(t('history'),
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.bold)),
-                      TextButton(
-                        onPressed: _trips.isEmpty && _parkingSpots.isEmpty
-                            ? null
-                            : _clearAllData,
-                        child: Text(t('clear_all'),
+                          onPressed: _isTracking
+                              ? _finishJourney
+                              : () => _startJourney(),
+                          child: Text(
+                            _isTracking ? t('finish_btn') : t('start_btn'),
                             style: const TextStyle(
-                                color: Colors.red, fontSize: 12)),
+                                fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  if (filtered.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(t('no_trips'),
-                          style: const TextStyle(color: Colors.grey)),
-                    )
-                  else
-                    ...filtered.map((item) {
-                      final dateStr = DateFormat('dd MMM yyyy')
-                          .format(DateTime.parse(item['dateISO']));
-                      return GestureDetector(
-                        onTap: () {
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      height: 52,
+                      width: 56,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: innerColor,
+                          foregroundColor: widget.accentColor,
+                          padding: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                                color: widget.accentColor, width: 1.5),
+                          ),
+                        ),
+                        onPressed: () {
+                          _broadcastLive();
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => RouteMapScreen(
-                                trip: item,
-                                title: t('route_map'),
-                                noRouteMsg: t('no_route'),
+                              builder: (_) => LiveMapScreen(
+                                liveNotifier: _liveNotifier,
+                                title: t('live_map'),
                                 accentColor: widget.accentColor,
-                                durationText: _fmtHMSText(item['durationSec']),
                               ),
                             ),
                           );
                         },
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: innerColor,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border(
-                                left: BorderSide(
-                                    color: widget.accentColor, width: 4)),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(dateStr,
-                                      style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 13)),
-                                  Text(
-                                      '${item['startStr']} - ${item['endStr']}',
-                                      style: const TextStyle(
-                                          fontSize: 12, color: Colors.grey)),
-                                  Text(_fmtHMSText(item['durationSec']),
-                                      style: const TextStyle(
-                                          fontSize: 12, color: Colors.grey)),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Icon(Icons.play_circle_outline,
-                                          size: 14, color: widget.accentColor),
-                                      const SizedBox(width: 4),
-                                      Text(t('view_map'),
-                                          style: TextStyle(
-                                              fontSize: 11,
-                                              color: widget.accentColor)),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text('${item['distanceKm']} km',
-                                      style: TextStyle(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.bold,
-                                          color: widget.accentColor)),
-                                  const SizedBox(height: 6),
-                                  GestureDetector(
-                                    onTap: () => _deleteTrip(item['id']),
-                                    child: Text(t('delete'),
-                                        style: const TextStyle(
-                                            fontSize: 12, color: Colors.red)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // Clickable Developer Profile Pill & App Version 1.8
-            GestureDetector(
-              onTap: _showDeveloperSheet,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(30),
-                  border:
-                      Border.all(color: widget.accentColor.withOpacity(0.35)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircleAvatar(
-                      radius: 12,
-                      backgroundImage: AssetImage('developer.jpg'),
+                        child: const Icon(Icons.visibility_rounded, size: 26),
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    const Text('Developed by Riju De',
-                        style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 4),
-                    Icon(Icons.info_outline_rounded,
-                        size: 15, color: widget.accentColor),
                   ],
                 ),
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  _statusMsg.isEmpty ? t('ready') : _statusMsg,
+                  style: TextStyle(fontSize: 12, color: widget.accentColor),
+                ),
+              ],
             ),
-            const SizedBox(height: 6),
-            const Text(kAppVersion,
-                style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.grey)),
-          ],
-        ),
+          ),
+          const SizedBox(height: 12),
+
+          // Bike Parking Card
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8)
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.indigo,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: _isMarkingParking ? null : _markParking,
+                    icon: const Icon(Icons.local_parking, size: 18),
+                    label: Text(_isMarkingParking ? '...' : t('mark_park'),
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: _parkingSpots.isEmpty
+                        ? null
+                        : () => openGoogleMapsNav(
+                              (_parkingSpots.first['lat'] as num).toDouble(),
+                              (_parkingSpots.first['lng'] as num).toDouble(),
+                            ),
+                    icon: const Icon(Icons.directions_bike, size: 18),
+                    label: Text(t('go_park'),
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: t('park_hist'),
+                  icon: Icon(Icons.history, color: widget.accentColor),
+                  onPressed: _showParkingHistorySheet,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Summary & Bar Chart Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: ['daily', 'weekly', 'monthly', 'yearly'].map((f) {
+                    final active = _filter == f;
+                    return Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _filter = f),
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          decoration: BoxDecoration(
+                            color: active ? widget.accentColor : innerColor,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            t(f),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: active ? Colors.white : Colors.grey,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    _sumBox(
+                        innerColor, sumKm.toStringAsFixed(2), t('total_km')),
+                    const SizedBox(width: 8),
+                    _sumBox(innerColor, _fmtHMSText(sumSec), t('total_time')),
+                    const SizedBox(width: 8),
+                    _sumBox(innerColor, '${filtered.length}', t('trips')),
+                  ],
+                ),
+                if (_filter != 'daily' && chartData.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  _buildBarChart(chartData, innerColor),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Trip History Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(t('history'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold)),
+                    TextButton(
+                      onPressed: _trips.isEmpty && _parkingSpots.isEmpty
+                          ? null
+                          : _clearAllData,
+                      child: Text(t('clear_all'),
+                          style:
+                              const TextStyle(color: Colors.red, fontSize: 12)),
+                    ),
+                  ],
+                ),
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Text(t('no_trips'),
+                        style: const TextStyle(color: Colors.grey)),
+                  )
+                else
+                  ...filtered.map((item) {
+                    final dateStr = DateFormat('dd MMM yyyy')
+                        .format(DateTime.parse(item['dateISO']));
+                    return GestureDetector(
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RouteMapScreen(
+                              trip: item,
+                              title: t('route_map'),
+                              noRouteMsg: t('no_route'),
+                              accentColor: widget.accentColor,
+                              durationText: _fmtHMSText(item['durationSec']),
+                            ),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: innerColor,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border(
+                              left: BorderSide(
+                                  color: widget.accentColor, width: 4)),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(dateStr,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13)),
+                                Text('${item['startStr']} - ${item['endStr']}',
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.grey)),
+                                Text(_fmtHMSText(item['durationSec']),
+                                    style: const TextStyle(
+                                        fontSize: 12, color: Colors.grey)),
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Icon(Icons.play_circle_outline,
+                                        size: 14, color: widget.accentColor),
+                                    const SizedBox(width: 4),
+                                    Text(t('view_map'),
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: widget.accentColor)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text('${item['distanceKm']} km',
+                                    style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: widget.accentColor)),
+                                const SizedBox(height: 6),
+                                GestureDetector(
+                                  onTap: () => _deleteTrip(item['id']),
+                                  child: Text(t('delete'),
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.red)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileTab(Color cardColor, Color innerColor) {
+    final String riderName = (_profile['name'] ?? '').toString();
+    final String vehicleType = (_profile['vehicleType'] ?? 'Bike').toString();
+    final String bloodGroup = (_profile['bloodGroup'] ?? 'O+').toString();
+    final double goalKm =
+        (_profile['dailyGoalKm'] as num?)?.toDouble() ?? 50.0;
+    final double costPerKm =
+        (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+
+    final double todayKm = _todayTotalKm;
+    final double goalPct =
+        goalKm > 0 ? (todayKm / goalKm).clamp(0.0, 1.0) : 0.0;
+    final double estFuelCost = todayKm * costPerKm;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      child: Column(
+        children: [
+          // Rider Header Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 30,
+                      backgroundColor: widget.accentColor.withOpacity(0.18),
+                      child: Icon(
+                        vehicleType == 'E-Cycle' || vehicleType == 'Cycle'
+                            ? Icons.pedal_bike_rounded
+                            : vehicleType == 'Car'
+                                ? Icons.directions_car_rounded
+                                : Icons.two_wheeler_rounded,
+                        size: 32,
+                        color: widget.accentColor,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            riderName.isEmpty
+                                ? 'Create Your Rider Profile'
+                                : riderName,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$vehicleType • Blood: $bloodGroup${(_profile['vehicleNo'] ?? '').toString().isNotEmpty ? ' • ${_profile['vehicleNo']}' : ''}',
+                            style: const TextStyle(
+                                fontSize: 12, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                      color: innerColor,
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Today Goal: ${todayKm.toStringAsFixed(1)} / ${goalKm.toStringAsFixed(0)} km',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            'Est. Fuel/Charge: ₹${estFuelCost.toStringAsFixed(1)}',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: widget.accentColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: goalPct,
+                          minHeight: 8,
+                          backgroundColor: Colors.grey.withOpacity(0.25),
+                          color: widget.accentColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Editable Profile Form
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Rider & Vehicle Details',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Full Name',
+                    prefixIcon: Icon(Icons.person_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Mobile Number',
+                    prefixIcon: Icon(Icons.phone_android_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Vehicle Type',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: ['Bike', 'E-Cycle', 'Cycle', 'Car'].map((v) {
+                    final selected = _profile['vehicleType'] == v;
+                    return ChoiceChip(
+                      label: Text(v),
+                      selected: selected,
+                      selectedColor: widget.accentColor.withOpacity(0.25),
+                      onSelected: (_) =>
+                          setState(() => _profile['vehicleType'] = v),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _vehicleNoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Vehicle Number (Optional)',
+                    prefixIcon: Icon(Icons.confirmation_number_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text('Blood Group (Used in SOS)',
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  children: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
+                      .map((bg) {
+                    final selected = _profile['bloodGroup'] == bg;
+                    return ChoiceChip(
+                      label: Text(bg, style: const TextStyle(fontSize: 12)),
+                      selected: selected,
+                      selectedColor: Colors.red.withOpacity(0.22),
+                      onSelected: (_) =>
+                          setState(() => _profile['bloodGroup'] = bg),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _emergencyCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(
+                    labelText: 'Emergency Contact Number (Family/Friend)',
+                    prefixIcon: Icon(Icons.emergency_rounded, color: Colors.red),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _goalKmCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Daily Goal (KM)',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: _costKmCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'Fuel/Charge ₹/KM',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _saveProfile,
+                    icon: const Icon(Icons.save_rounded),
+                    label: const Text('Save Rider Profile',
+                        style: TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSettingsTab(bool isDark, Color cardColor, Color innerColor) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      child: Column(
+        children: [
+          // Appearance & Language Settings Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Appearance & Language',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
+                      color: widget.accentColor),
+                  title: const Text('Dark / Light Theme'),
+                  subtitle: Text(isDark ? 'Dark Mode Active' : 'Light Mode Active'),
+                  trailing: Switch(
+                    value: isDark,
+                    onChanged: (_) =>
+                        widget.onToggleTheme(Theme.of(context).brightness),
+                  ),
+                ),
+                const Divider(),
+                const SizedBox(height: 6),
+                const Text('Theme Accent Color',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: List.generate(kAccentColors.length, (idx) {
+                    final selected = idx == widget.colorIndex;
+                    return GestureDetector(
+                      onTap: () => widget.onSelectColor(idx),
+                      child: Container(
+                        width: selected ? 34 : 28,
+                        height: selected ? 34 : 28,
+                        decoration: BoxDecoration(
+                          color: kAccentColors[idx],
+                          shape: BoxShape.circle,
+                          border: selected
+                              ? Border.all(
+                                  color: isDark ? Colors.white : Colors.black,
+                                  width: 2.5)
+                              : null,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+                const SizedBox(height: 12),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.translate_rounded,
+                      color: widget.accentColor),
+                  title: const Text('App Language'),
+                  subtitle: Text(
+                      kTranslations[widget.lang]?['name'] ?? 'English'),
+                  trailing: DropdownButton<String>(
+                    value: widget.lang,
+                    underline: const SizedBox(),
+                    items: kTranslations.entries
+                        .map((e) => DropdownMenuItem(
+                            value: e.key, child: Text(e.value['name']!)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) widget.onSelectLang(val);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Data & Update Control Card
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Data & App Updates',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.system_update_rounded,
+                      color: widget.accentColor),
+                  title: const Text('Check for New Update'),
+                  subtitle: const Text('Current: $kAppVersion'),
+                  trailing: ElevatedButton(
+                    onPressed: () => _checkForAppUpdate(manual: true),
+                    child: const Text('Check'),
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.delete_forever_rounded,
+                      color: Colors.red),
+                  title: Text(t('clear_all')),
+                  subtitle: const Text(
+                      'Deletes all trips & parking from app and device backup'),
+                  trailing: TextButton(
+                    onPressed: _trips.isEmpty && _parkingSpots.isEmpty
+                        ? null
+                        : _clearAllData,
+                    child: const Text('Clear',
+                        style: TextStyle(color: Colors.red)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Developer & Support Card
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+              ],
+            ),
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: widget.accentColor, width: 2.5),
+                  ),
+                  child: const CircleAvatar(
+                    radius: 40,
+                    backgroundImage: AssetImage('developer.jpg'),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Text('Developed by Riju De',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const Text(kAppVersion,
+                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    _roundSocialButton(
+                      icon: Icons.camera_alt_rounded,
+                      color: const Color(0xFFE1306C),
+                      label: 'Instagram',
+                      onTap: () => openExternalLink(
+                          'https://www.instagram.com/_riju_de/'),
+                    ),
+                    _roundSocialButton(
+                      icon: Icons.facebook_rounded,
+                      color: const Color(0xFF1877F2),
+                      label: 'Facebook',
+                      onTap: () => openExternalLink(
+                          'https://www.facebook.com/share/1EkPYfoepD/'),
+                    ),
+                    _roundSocialButton(
+                      icon: Icons.play_circle_fill_rounded,
+                      color: const Color(0xFFFF0000),
+                      label: 'YouTube',
+                      onTap: () =>
+                          openExternalLink('https://www.youtube.com/@riju_de'),
+                    ),
+                    _roundSocialButton(
+                      icon: Icons.email_rounded,
+                      color: const Color(0xFFEA4335),
+                      label: 'Gmail',
+                      onTap: () =>
+                          openExternalLink('mailto:rijude2002@gmail.com'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5F259F),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    onPressed: _showDonateDialog,
+                    icon: const Icon(Icons.coffee_rounded),
+                    label: const Text('Buy Me a Coffee / Donate (UPI)',
+                        style: TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2205,11 +2680,564 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
+// Clutter-Free Nearby Utility Finder Tab (ATM, Petrol, EV Charging, Medical, Pay & Use, Water)
+class _NearbyTabView extends StatefulWidget {
+  final Color accentColor;
+  final bool isDark;
+  final double? initialLat;
+  final double? initialLng;
+
+  const _NearbyTabView({
+    required this.accentColor,
+    required this.isDark,
+    this.initialLat,
+    this.initialLng,
+  });
+
+  @override
+  State<_NearbyTabView> createState() => _NearbyTabViewState();
+}
+
+class _NearbyTabViewState extends State<_NearbyTabView> {
+  final MapController _mapCtrl = MapController();
+
+  static const List<TripData> _categories = [
+    {
+      'id': 'atm',
+      'label': 'ATM',
+      'search': 'ATM',
+      'icon': Icons.atm_rounded,
+      'color': Color(0xFF0284C7),
+    },
+    {
+      'id': 'petrol',
+      'label': 'Petrol Pump',
+      'search': 'Petrol Pump',
+      'icon': Icons.local_gas_station_rounded,
+      'color': Color(0xFFEA580C),
+    },
+    {
+      'id': 'charging',
+      'label': 'EV Charging',
+      'search': 'EV Charging Station',
+      'icon': Icons.ev_station_rounded,
+      'color': Color(0xFF16A34A),
+    },
+    {
+      'id': 'medical',
+      'label': 'Medical Shop',
+      'search': 'Medical Shop Pharmacy',
+      'icon': Icons.local_pharmacy_rounded,
+      'color': Color(0xFFDC2626),
+    },
+    {
+      'id': 'toilet',
+      'label': 'Pay & Use',
+      'search': 'Public Toilet Pay and Use',
+      'icon': Icons.wc_rounded,
+      'color': Color(0xFF7C3AED),
+    },
+    {
+      'id': 'water',
+      'label': 'Water Pump',
+      'search': 'Drinking Water Tap',
+      'icon': Icons.water_drop_rounded,
+      'color': Color(0xFF0891B2),
+    },
+  ];
+
+  String _selectedCatId = 'atm';
+  double? _userLat;
+  double? _userLng;
+  bool _loading = false;
+  bool _useGoogleTiles = false;
+  double _rotation = 0.0;
+  List<TripData> _places = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _userLat = widget.initialLat;
+    _userLng = widget.initialLng;
+    _initLocationAndFetch();
+  }
+
+  TripData get _activeCat =>
+      _categories.firstWhere((c) => c['id'] == _selectedCatId);
+
+  Future<void> _initLocationAndFetch() async {
+    setState(() => _loading = true);
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 7),
+        ),
+      );
+      _userLat = pos.latitude;
+      _userLng = pos.longitude;
+    } catch (_) {}
+
+    if (_userLat != null && _userLng != null) {
+      await _fetchNearbyPlaces(_selectedCatId);
+    } else {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _buildOverpassQuery(String catId, double lat, double lng) {
+    switch (catId) {
+      case 'atm':
+        return '[out:json][timeout:12];(node["amenity"="atm"](around:3500,$lat,$lng);way["amenity"="atm"](around:3500,$lat,$lng);node["amenity"="bank"](around:3500,$lat,$lng););out center 25;';
+      case 'petrol':
+        return '[out:json][timeout:12];(node["amenity"="fuel"](around:4500,$lat,$lng);way["amenity"="fuel"](around:4500,$lat,$lng););out center 25;';
+      case 'charging':
+        return '[out:json][timeout:12];(node["amenity"="charging_station"](around:6000,$lat,$lng);way["amenity"="charging_station"](around:6000,$lat,$lng););out center 25;';
+      case 'medical':
+        return '[out:json][timeout:12];(node["amenity"="pharmacy"](around:3500,$lat,$lng);way["amenity"="pharmacy"](around:3500,$lat,$lng);node["shop"="chemist"](around:3500,$lat,$lng);node["shop"="medical_supply"](around:3500,$lat,$lng););out center 25;';
+      case 'toilet':
+        return '[out:json][timeout:12];(node["amenity"="toilets"](around:4000,$lat,$lng);way["amenity"="toilets"](around:4000,$lat,$lng););out center 25;';
+      case 'water':
+      default:
+        return '[out:json][timeout:12];(node["amenity"="drinking_water"](around:4000,$lat,$lng);node["man_made"="water_tap"](around:4000,$lat,$lng);node["man_made"="water_well"](around:4000,$lat,$lng);node["amenity"="water_point"](around:4000,$lat,$lng););out center 25;';
+    }
+  }
+
+  Future<void> _fetchNearbyPlaces(String catId) async {
+    if (_userLat == null || _userLng == null) {
+      await _initLocationAndFetch();
+      return;
+    }
+
+    setState(() {
+      _selectedCatId = catId;
+      _loading = true;
+      _places = [];
+    });
+
+    final cat = _activeCat;
+    final List<TripData> found = [];
+
+    try {
+      final query = _buildOverpassQuery(catId, _userLat!, _userLng!);
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 10);
+      final req = await client
+          .postUrl(Uri.parse('https://overpass-api.de/api/interpreter'));
+      req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/1.9');
+      req.write('data=${Uri.encodeComponent(query)}');
+
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final TripData decoded = jsonDecode(body);
+        final List elements = (decoded['elements'] as List?) ?? [];
+
+        for (final el in elements) {
+          double? pLat;
+          double? pLng;
+          if (el['lat'] != null && el['lon'] != null) {
+            pLat = (el['lat'] as num).toDouble();
+            pLng = (el['lon'] as num).toDouble();
+          } else if (el['center'] != null) {
+            pLat = (el['center']['lat'] as num).toDouble();
+            pLng = (el['center']['lon'] as num).toDouble();
+          }
+
+          if (pLat != null && pLng != null) {
+            final tags = (el['tags'] as TripData?) ?? {};
+            final rawName = (tags['name'] ??
+                    tags['brand'] ??
+                    tags['operator'] ??
+                    '')
+                .toString()
+                .trim();
+            final street = (tags['addr:street'] ?? tags['addr:suburb'] ?? '')
+                .toString()
+                .trim();
+            final distM =
+                Geolocator.distanceBetween(_userLat!, _userLng!, pLat, pLng);
+
+            found.add({
+              'name': rawName.isNotEmpty
+                  ? rawName
+                  : '${cat['label']}${street.isNotEmpty ? ' ($street)' : ''}',
+              'sub': street.isNotEmpty ? street : cat['search'],
+              'lat': pLat,
+              'lng': pLng,
+              'distMeters': distM,
+            });
+          }
+        }
+      }
+      client.close();
+    } catch (_) {}
+
+    found.sort((a, b) =>
+        (a['distMeters'] as double).compareTo(b['distMeters'] as double));
+
+    if (mounted) {
+      setState(() {
+        _places = found.take(15).toList();
+        _loading = false;
+      });
+      if (_userLat != null && _userLng != null) {
+        _mapCtrl.move(LatLng(_userLat!, _userLng!), 14.5);
+      }
+    }
+  }
+
+  String _formatDist(double meters) {
+    if (meters < 1000) {
+      return '${meters.round()} m';
+    }
+    return '${(meters / 1000.0).toStringAsFixed(1)} km';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cat = _activeCat;
+    final Color catColor = cat['color'] as Color;
+    final IconData catIcon = cat['icon'] as IconData;
+    final cardColor =
+        widget.isDark ? const Color(0xFF1E293B) : Colors.white;
+
+    final List<Marker> markers = [];
+    if (_userLat != null && _userLng != null) {
+      markers.add(
+        Marker(
+          point: LatLng(_userLat!, _userLng!),
+          width: 44,
+          height: 44,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.blue.withOpacity(0.22),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade700,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    for (final p in _places) {
+      markers.add(
+        Marker(
+          point: LatLng(p['lat'] as double, p['lng'] as double),
+          width: 42,
+          height: 42,
+          child: GestureDetector(
+            onTap: () =>
+                openGoogleMapsNav(p['lat'] as double, p['lng'] as double),
+            child: Container(
+              decoration: BoxDecoration(
+                color: catColor,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.35), blurRadius: 5)
+                ],
+              ),
+              child: Icon(catIcon, color: Colors.white, size: 20),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Clean, clutter-free Voyager map tiles by default so only selected category pins stand out
+    final String cleanTileUrl = widget.isDark
+        ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
+        : 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
+    final String googleTileUrl =
+        'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}';
+
+    final topList = _places.take(5).toList();
+
+    return Column(
+      children: [
+        // Horizontal Sub-Category Chips
+        SizedBox(
+          height: 48,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            scrollDirection: Axis.horizontal,
+            itemCount: _categories.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, idx) {
+              final item = _categories[idx];
+              final selected = item['id'] == _selectedCatId;
+              final Color cColor = item['color'] as Color;
+              return FilterChip(
+                selected: selected,
+                showCheckmark: false,
+                avatar: Icon(item['icon'] as IconData,
+                    size: 17, color: selected ? Colors.white : cColor),
+                label: Text(
+                  item['label'],
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? Colors.white : null,
+                  ),
+                ),
+                selectedColor: cColor,
+                onSelected: (_) => _fetchNearbyPlaces(item['id']),
+              );
+            },
+          ),
+        ),
+
+        // Focused Clean Map
+        Expanded(
+          flex: 5,
+          child: Stack(
+            children: [
+              _userLat == null || _userLng == null
+                  ? Center(
+                      child: ElevatedButton.icon(
+                        onPressed: _initLocationAndFetch,
+                        icon: const Icon(Icons.my_location_rounded),
+                        label: const Text('Enable GPS to Find Nearby'),
+                      ),
+                    )
+                  : FlutterMap(
+                      mapController: _mapCtrl,
+                      options: MapOptions(
+                        initialCenter: LatLng(_userLat!, _userLng!),
+                        initialZoom: 14.5,
+                        onPositionChanged: (_, __) {
+                          if (_rotation != _mapCtrl.camera.rotation) {
+                            setState(
+                                () => _rotation = _mapCtrl.camera.rotation);
+                          }
+                        },
+                      ),
+                      children: [
+                        TileLayer(
+                          urlTemplate:
+                              _useGoogleTiles ? googleTileUrl : cleanTileUrl,
+                          userAgentPackageName: 'com.rijude.journey_tracker',
+                        ),
+                        MarkerLayer(markers: markers),
+                      ],
+                    ),
+              if (_loading)
+                const Positioned(
+                  top: 12,
+                  left: 12,
+                  child: Card(
+                    child: Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                          SizedBox(width: 8),
+                          Text('Searching nearby...',
+                              style: TextStyle(fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                top: 12,
+                right: 12,
+                child: Column(
+                  children: [
+                    _buildCompassButton(_rotation, () {
+                      _mapCtrl.rotate(0.0);
+                      setState(() => _rotation = 0.0);
+                    }),
+                    const SizedBox(height: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'mapStyleBtn',
+                      tooltip: 'Switch Clean / Google Map',
+                      backgroundColor: Colors.white,
+                      foregroundColor: Colors.black87,
+                      onPressed: () =>
+                          setState(() => _useGoogleTiles = !_useGoogleTiles),
+                      child: Icon(_useGoogleTiles
+                          ? Icons.layers_clear_rounded
+                          : Icons.map_rounded),
+                    ),
+                    const SizedBox(height: 8),
+                    FloatingActionButton.small(
+                      heroTag: 'recenterBtn',
+                      backgroundColor: Colors.white,
+                      foregroundColor: catColor,
+                      onPressed: () {
+                        if (_userLat != null && _userLng != null) {
+                          _mapCtrl.move(LatLng(_userLat!, _userLng!), 15.0);
+                        }
+                      },
+                      child: const Icon(Icons.my_location_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // Nearest 4-5 Places List with Direct Directions
+        Expanded(
+          flex: 4,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(20)),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(catIcon, color: catColor, size: 18),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Nearest ${cat['label']}s (${topList.length})',
+                          style: const TextStyle(
+                              fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    if (_userLat != null && _userLng != null)
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 30)),
+                        onPressed: () => openNearestPlaceSearch(
+                            cat['search'], _userLat!, _userLng!),
+                        icon: const Icon(Icons.open_in_new, size: 14),
+                        label: const Text('All in Maps',
+                            style: TextStyle(fontSize: 11.5)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Expanded(
+                  child: topList.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                _loading
+                                    ? 'Finding nearest ${cat['label']}...'
+                                    : 'No ${cat['label']} mapped nearby.',
+                                style: const TextStyle(
+                                    fontSize: 12.5, color: Colors.grey),
+                              ),
+                              if (!_loading &&
+                                  _userLat != null &&
+                                  _userLng != null)
+                                TextButton(
+                                  onPressed: () => openNearestPlaceSearch(
+                                      cat['search'], _userLat!, _userLng!),
+                                  child: Text(
+                                      'Search ${cat['label']} in Google Maps'),
+                                ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          itemCount: topList.length,
+                          separatorBuilder: (_, __) =>
+                              const Divider(height: 1),
+                          itemBuilder: (_, i) {
+                            final p = topList[i];
+                            return ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              onTap: () => _mapCtrl.move(
+                                  LatLng(p['lat'] as double,
+                                      p['lng'] as double),
+                                  16.5),
+                              leading: CircleAvatar(
+                                radius: 17,
+                                backgroundColor: catColor.withOpacity(0.15),
+                                child: Icon(catIcon, color: catColor, size: 18),
+                              ),
+                              title: Text(
+                                p['name'],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                _formatDist(p['distMeters'] as double),
+                                style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.bold,
+                                    color: catColor),
+                              ),
+                              trailing: ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: catColor,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 6),
+                                  minimumSize: const Size(0, 32),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                onPressed: () => openGoogleMapsNav(
+                                    p['lat'] as double, p['lng'] as double),
+                                icon: const Icon(Icons.directions_rounded,
+                                    size: 16),
+                                label: const Text('Go',
+                                    style: TextStyle(fontSize: 12)),
+                              ),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _SosSheetContent extends StatefulWidget {
   final double? lastLat;
   final double? lastLng;
+  final TripData profile;
 
-  const _SosSheetContent({this.lastLat, this.lastLng});
+  const _SosSheetContent({
+    this.lastLat,
+    this.lastLng,
+    required this.profile,
+  });
 
   @override
   State<_SosSheetContent> createState() => _SosSheetContentState();
@@ -2249,7 +3277,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/1.8');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/1.9');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -2296,28 +3324,40 @@ class _SosSheetContentState extends State<_SosSheetContent> {
   }
 
   List<TripData> _getRegionalEmergencyContacts() {
+    final List<TripData> list = [];
+    final String famPhone =
+        (widget.profile['emergencyPhone'] ?? '').toString().trim();
+    if (famPhone.isNotEmpty) {
+      list.add({
+        'title': 'Saved Emergency Contact',
+        'subtitle': 'Family / Personal SOS Number',
+        'number': famPhone,
+        'mapQuery': '',
+        'icon': Icons.contact_phone_rounded,
+        'color': Colors.purple.shade700,
+      });
+    }
+
     if (_countryCode == 'US' || _countryCode == 'CA') {
-      return [
-        {
-          'title': 'Emergency Police / Fire / Medical',
-          'subtitle': 'National 911 Dispatch',
-          'number': '911',
-          'mapQuery': 'Police Station',
-          'icon': Icons.local_police_rounded,
-          'color': Colors.blue.shade700,
-        },
-      ];
+      list.add({
+        'title': 'Emergency Police / Fire / Medical',
+        'subtitle': 'National 911 Dispatch',
+        'number': '911',
+        'mapQuery': 'Police Station',
+        'icon': Icons.local_police_rounded,
+        'color': Colors.blue.shade700,
+      });
+      return list;
     } else if (_countryCode == 'GB') {
-      return [
-        {
-          'title': 'Emergency Services (UK)',
-          'subtitle': 'Police, Ambulance & Fire',
-          'number': '999',
-          'mapQuery': 'Police Station',
-          'icon': Icons.local_police_rounded,
-          'color': Colors.blue.shade700,
-        },
-      ];
+      list.add({
+        'title': 'Emergency Services (UK)',
+        'subtitle': 'Police, Ambulance & Fire',
+        'number': '999',
+        'mapQuery': 'Police Station',
+        'icon': Icons.local_police_rounded,
+        'color': Colors.blue.shade700,
+      });
+      return list;
     }
 
     final bool isWestBengal =
@@ -2326,7 +3366,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
             _areaName.toLowerCase().contains('bolpur') ||
             _areaName.toLowerCase().contains('purulia');
 
-    return [
+    list.addAll([
       {
         'title': 'Nearest Police Station',
         'subtitle': isWestBengal
@@ -2363,12 +3403,16 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'icon': Icons.support_agent_rounded,
         'color': Colors.teal.shade700,
       },
-    ];
+    ]);
+    return list;
   }
 
   @override
   Widget build(BuildContext context) {
     final contacts = _getRegionalEmergencyContacts();
+    final String rName = (widget.profile['name'] ?? '').toString();
+    final String rBlood = (widget.profile['bloodGroup'] ?? '').toString();
+    final String rVeh = (widget.profile['vehicleNo'] ?? '').toString();
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
@@ -2420,6 +3464,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
           ),
           const SizedBox(height: 14),
           ...contacts.map((c) {
+            final String mQuery = (c['mapQuery'] ?? '').toString();
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               shape: RoundedRectangleBorder(
@@ -2448,13 +3493,13 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                         ],
                       ),
                     ),
-                    if (_lat != null && _lng != null)
+                    if (_lat != null && _lng != null && mQuery.isNotEmpty)
                       IconButton(
                         tooltip: 'Nearest on Map',
                         icon: const Icon(Icons.near_me_rounded,
                             color: Colors.indigo),
-                        onPressed: () => openNearestPlaceSearch(
-                            c['mapQuery'], _lat!, _lng!),
+                        onPressed: () =>
+                            openNearestPlaceSearch(mQuery, _lat!, _lng!),
                       ),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
@@ -2490,8 +3535,13 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                 final locLink = (_lat != null && _lng != null)
                     ? 'https://www.google.com/maps?q=$_lat,$_lng'
                     : 'Location unavailable';
+                final extra = [
+                  if (rName.isNotEmpty) 'Rider: $rName',
+                  if (rBlood.isNotEmpty) 'Blood: $rBlood',
+                  if (rVeh.isNotEmpty) 'Vehicle: $rVeh',
+                ].join(', ');
                 sendEmergencySms(
-                    'SOS EMERGENCY! I need urgent help. My current location: $locLink ($_areaName)');
+                    'SOS EMERGENCY! ${extra.isNotEmpty ? '($extra) ' : ''}I need urgent help. Location: $locLink ($_areaName)');
               },
               icon: const Icon(Icons.sms_failed_rounded),
               label: const Text('Send Emergency SOS SMS with Live Location',
