@@ -1,0 +1,9 @@
+{
+  "latest_version": "1.7",
+  "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
+  "features": [
+    "In-App Update Alert & Control",
+    "Direct Update without losing data",
+    "Improved Background GPS Accuracy"
+  ]
+}
