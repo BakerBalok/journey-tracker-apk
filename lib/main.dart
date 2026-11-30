@@ -14,11 +14,11 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '1.7';
+const String kCurrentVersion = '1.8';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
-const String kUpiId = '9735587711riju@ybl';
+const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
 
@@ -44,6 +44,28 @@ Future<void> openGoogleMapsRoute(
   } catch (_) {}
 }
 
+Future<void> openNearestPlaceSearch(String query, double lat, double lng) async {
+  final encoded = Uri.encodeComponent(query);
+  final uri = Uri.parse('https://www.google.com/maps/search/$encoded/@$lat,$lng,15z');
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+Future<void> makePhoneCall(String number) async {
+  final uri = Uri.parse('tel:$number');
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+Future<void> sendEmergencySms(String message) async {
+  final uri = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
 Future<void> openExternalLink(String url) async {
   final uri = Uri.parse(url);
   try {
@@ -54,7 +76,7 @@ Future<void> openExternalLink(String url) async {
 Future<void> openUpiDonate(String amount) async {
   final cleanAmount = amount.trim();
   final uri = Uri.parse(
-    'upi://pay?pa=$kUpiId&pn=Riju%20De&am=$cleanAmount&cu=INR&tn=Support%20Journey%20Tracker',
+    'upi://pay?pa=$kUpiId&pn=Journey%20Tracker&am=$cleanAmount&cu=INR&tn=Support%20Journey%20Tracker',
   );
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -597,8 +619,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _checkForAppUpdate({bool manual = false}) async {
     try {
       final client = HttpClient();
-      final req = await client.getUrl(
-          Uri.parse('$kVersionJsonUrl?t=${DateTime.now().millisecondsSinceEpoch}'));
+      final req = await client.getUrl(Uri.parse(
+          '$kVersionJsonUrl?t=${DateTime.now().millisecondsSinceEpoch}'));
       final res = await req.close();
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -843,7 +865,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           _lastLng = pos.longitude;
           _lastMoveTime = now;
           _stopRecordedAtLast = false;
-          _routePoints.add([pos.latitude, pos.longitude]);
+          _routePoints.add([
+            pos.latitude,
+            pos.longitude,
+            now.millisecondsSinceEpoch,
+          ]);
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
         _saveActiveSession();
@@ -865,7 +891,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         _lastLat = pos.latitude;
         _lastLng = pos.longitude;
         _lastMoveTime = now;
-        _routePoints.add([pos.latitude, pos.longitude]);
+        _routePoints.add([
+          pos.latitude,
+          pos.longitude,
+          now.millisecondsSinceEpoch,
+        ]);
         _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
       });
       _saveActiveSession();
@@ -884,6 +914,24 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       );
       _handleIncomingPosition(pos);
     } catch (_) {}
+  }
+
+  // Location-Aware SOS Emergency Bottom Sheet
+  Future<void> _showSosBottomSheet() async {
+    if (!await _requestAllPermissions()) return;
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => _SosSheetContent(
+        lastLat: _lastLat,
+        lastLng: _lastLng,
+      ),
+    );
   }
 
   Future<Position> _getAccurateParkingPosition() async {
@@ -1414,6 +1462,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final durSec = _startTime != null
         ? endTime.difference(_startTime!).inSeconds
         : _elapsedSec;
+    final savedKm = double.parse(_totalKm.toStringAsFixed(2));
 
     final TripData trip = {
       'id': DateTime.now().millisecondsSinceEpoch,
@@ -1421,16 +1470,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'startStr': DateFormat('hh:mm:ss a').format(_startTime ?? endTime),
       'endStr': DateFormat('hh:mm:ss a').format(endTime),
       'durationSec': durSec,
-      'distanceKm': double.parse(_totalKm.toStringAsFixed(2)),
-      'route': _routePoints,
-      'stops': _stops,
-      'parkings': _tripParkings,
+      'distanceKm': savedKm,
+      'route': List.from(_routePoints),
+      'stops': List.from(_stops),
+      'parkings': List.from(_tripParkings),
     };
 
+    // Save trip & reset live top card counters to 0
     setState(() {
       _isTracking = false;
       _trips.insert(0, trip);
-      _statusMsg = '${t('saved')} (${trip['distanceKm']} km)';
+      _totalKm = 0.0;
+      _elapsedSec = 0;
+      _startTime = null;
+      _lastLat = null;
+      _lastLng = null;
+      _routePoints = [];
+      _stops = [];
+      _tripParkings = [];
+      _statusMsg = '${t('saved')} ($savedKm km)';
     });
     _broadcastLive();
     await _saveTrips();
@@ -1594,6 +1652,25 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
+          // SOS Emergency Button next to Language & Theme
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade600,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                minimumSize: const Size(0, 32),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20)),
+                elevation: 2,
+              ),
+              onPressed: _showSosBottomSheet,
+              icon: const Icon(Icons.sos_rounded, size: 18),
+              label: const Text('SOS',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+            ),
+          ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.translate),
             onSelected: widget.onSelectLang,
@@ -2016,7 +2093,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 18),
 
-            // Clickable Developer Profile Pill & App Version 1.7
+            // Clickable Developer Profile Pill & App Version 1.8
             GestureDetector(
               onTap: _showDeveloperSheet,
               child: Container(
@@ -2124,6 +2201,307 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             Text(lbl, style: const TextStyle(fontSize: 11, color: Colors.grey)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Location-Aware SOS Emergency Sheet
+class _SosSheetContent extends StatefulWidget {
+  final double? lastLat;
+  final double? lastLng;
+
+  const _SosSheetContent({this.lastLat, this.lastLng});
+
+  @override
+  State<_SosSheetContent> createState() => _SosSheetContentState();
+}
+
+class _SosSheetContentState extends State<_SosSheetContent> {
+  double? _lat;
+  double? _lng;
+  String _areaName = 'Detecting exact location...';
+  String _countryCode = 'IN';
+  String _stateName = '';
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _lat = widget.lastLat;
+    _lng = widget.lastLng;
+    _detectLocationDetails();
+  }
+
+  Future<void> _detectLocationDetails() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 7),
+        ),
+      );
+      _lat = pos.latitude;
+      _lng = pos.longitude;
+    } catch (_) {}
+
+    if (_lat != null && _lng != null) {
+      try {
+        final client = HttpClient();
+        final uri = Uri.parse(
+            'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
+        final req = await client.getUrl(uri);
+        req.headers.set('User-Agent', 'JourneyTrackerApp/1.8');
+        final res = await req.close();
+        if (res.statusCode == 200) {
+          final body = await res.transform(utf8.decoder).join();
+          final Map<String, dynamic> data = jsonDecode(body);
+          final addr = (data['address'] as Map<String, dynamic>?) ?? {};
+          final suburb = addr['suburb'] ??
+              addr['neighbourhood'] ??
+              addr['village'] ??
+              addr['town'] ??
+              addr['city'] ??
+              '';
+          final city =
+              addr['city'] ?? addr['state_district'] ?? addr['county'] ?? '';
+          final state = addr['state'] ?? '';
+          final cc = (addr['country_code'] ?? 'in').toString().toUpperCase();
+
+          final parts = [suburb, city, state]
+              .where((e) => e.toString().trim().isNotEmpty)
+              .toSet()
+              .toList();
+
+          if (mounted) {
+            setState(() {
+              _areaName = parts.isNotEmpty
+                  ? parts.join(', ')
+                  : (data['display_name'] ?? 'Location Locked');
+              _countryCode = cc;
+              _stateName = state.toString();
+            });
+          }
+        }
+        client.close();
+      } catch (_) {
+        if (mounted) {
+          setState(() => _areaName =
+              'GPS: ${_lat!.toStringAsFixed(4)}, ${_lng!.toStringAsFixed(4)}');
+        }
+      }
+    } else {
+      if (mounted) setState(() => _areaName = 'GPS signal unavailable');
+    }
+
+    if (mounted) setState(() => _loading = false);
+  }
+
+  List> _getRegionalEmergencyContacts() {
+    if (_countryCode == 'US' || _countryCode == 'CA') {
+      return [
+        {
+          'title': 'Emergency Police / Fire / Medical',
+          'subtitle': 'National 911 Dispatch',
+          'number': '911',
+          'mapQuery': 'Police Station',
+          'icon': Icons.local_police_rounded,
+          'color': Colors.blue.shade700,
+        },
+      ];
+    } else if (_countryCode == 'GB') {
+      return [
+        {
+          'title': 'Emergency Services (UK)',
+          'subtitle': 'Police, Ambulance & Fire',
+          'number': '999',
+          'mapQuery': 'Police Station',
+          'icon': Icons.local_police_rounded,
+          'color': Colors.blue.shade700,
+        },
+      ];
+    }
+
+    // India & State-Specific Emergency Numbers
+    final bool isWestBengal =
+        _stateName.toLowerCase().contains('west bengal') ||
+            _areaName.toLowerCase().contains('kolkata') ||
+            _areaName.toLowerCase().contains('bolpur') ||
+            _areaName.toLowerCase().contains('purulia');
+
+    return [
+      {
+        'title': 'Nearest Police Station',
+        'subtitle': isWestBengal
+            ? 'WB / Kolkata Police Control (100)'
+            : 'Local Police Control Room (100)',
+        'number': '100',
+        'mapQuery': 'Police Station',
+        'icon': Icons.local_police_rounded,
+        'color': Colors.blue.shade700,
+      },
+      {
+        'title': 'Nearest Ambulance / Hospital',
+        'subtitle': 'Medical Emergency Response (108)',
+        'number': '108',
+        'mapQuery': 'Emergency Hospital',
+        'icon': Icons.local_hospital_rounded,
+        'color': Colors.red.shade600,
+      },
+      {
+        'title': 'Nearest Fire Brigade',
+        'subtitle': 'Fire & Rescue Service (101)',
+        'number': '101',
+        'mapQuery': 'Fire Station',
+        'icon': Icons.local_fire_department_rounded,
+        'color': Colors.deepOrange,
+      },
+      {
+        'title': 'National Emergency & Road Accident',
+        'subtitle': isWestBengal
+            ? 'All-in-One Helpline (112) / WB Disaster (1070)'
+            : 'All-in-One Emergency Helpline (112)',
+        'number': '112',
+        'mapQuery': 'Traffic Police',
+        'icon': Icons.support_agent_rounded,
+        'color': Colors.teal.shade700,
+      },
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final contacts = _getRegionalEmergencyContacts();
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.withOpacity(0.4),
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.emergency_share_rounded,
+                  color: Colors.red.shade600, size: 26),
+              const SizedBox(width: 8),
+              const Text('Emergency SOS Contacts',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.red.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.red.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.my_location_rounded,
+                    color: Colors.red, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _loading ? 'Detecting nearest services...' : _areaName,
+                    style: const TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...contacts.map((c) {
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      backgroundColor: (c['color'] as Color).withOpacity(0.15),
+                      child: Icon(c['icon'] as IconData,
+                          color: c['color'] as Color),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(c['title'],
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.bold)),
+                          Text(c['subtitle'],
+                              style: const TextStyle(
+                                  fontSize: 11.5, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
+                    if (_lat != null && _lng != null)
+                      IconButton(
+                        tooltip: 'Nearest on Map',
+                        icon: const Icon(Icons.near_me_rounded,
+                            color: Colors.indigo),
+                        onPressed: () => openNearestPlaceSearch(
+                            c['mapQuery'], _lat!, _lng!),
+                      ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: c['color'] as Color,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => makePhoneCall(c['number']),
+                      icon: const Icon(Icons.call_rounded, size: 16),
+                      label: Text(c['number'],
+                          style: const TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red.shade700,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14)),
+              ),
+              onPressed: () {
+                final locLink = (_lat != null && _lng != null)
+                    ? 'https://www.google.com/maps?q=$_lat,$_lng'
+                    : 'Location unavailable';
+                sendEmergencySms(
+                    'SOS EMERGENCY! I need urgent help. My current location: $locLink ($_areaName)');
+              },
+              icon: const Icon(Icons.sms_failed_rounded),
+              label: const Text('Send Emergency SOS SMS with Live Location',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -2457,6 +2835,8 @@ class RouteMapScreen extends StatefulWidget {
 class _RouteMapScreenState extends State<RouteMapScreen> {
   final MapController _mapCtrl = MapController();
   late List<LatLng> _allPoints;
+  late List<double> _cumDistances;
+  late List<DateTime> _pointTimes;
   late List _rawStops;
   late List _rawParks;
 
@@ -2471,9 +2851,55 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final List rawRoute = (widget.trip['route'] as List?) ?? [];
     _rawStops = (widget.trip['stops'] as List?) ?? [];
     _rawParks = (widget.trip['parkings'] as List?) ?? [];
+
     _allPoints = rawRoute
         .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
         .toList();
+
+    final double totalTripKm =
+        (widget.trip['distanceKm'] as num?)?.toDouble() ?? 0.0;
+    final int totalDurSec = (widget.trip['durationSec'] as int?) ?? 0;
+    final DateTime baseStart =
+        DateTime.tryParse((widget.trip['dateISO'] ?? '').toString()) ??
+            DateTime.now();
+
+    // Precompute cumulative distance and timestamp at each route point
+    _cumDistances = [];
+    _pointTimes = [];
+
+    if (_allPoints.isNotEmpty) {
+      final List<double> rawMeters = [0.0];
+      double sumMeters = 0.0;
+      for (int i = 1; i < _allPoints.length; i++) {
+        sumMeters += Geolocator.distanceBetween(
+          _allPoints[i - 1].latitude,
+          _allPoints[i - 1].longitude,
+          _allPoints[i].latitude,
+          _allPoints[i].longitude,
+        );
+        rawMeters.add(sumMeters);
+      }
+
+      for (int i = 0; i < _allPoints.length; i++) {
+        final double frac = _allPoints.length > 1
+            ? (sumMeters > 0
+                ? rawMeters[i] / sumMeters
+                : i / (_allPoints.length - 1))
+            : 1.0;
+
+        _cumDistances.add(totalTripKm * frac);
+
+        final List ptRaw = rawRoute[i] as List;
+        if (ptRaw.length >= 3 && ptRaw[2] is num) {
+          _pointTimes.add(
+              DateTime.fromMillisecondsSinceEpoch((ptRaw[2] as num).toInt()));
+        } else {
+          _pointTimes
+              .add(baseStart.add(Duration(seconds: (totalDurSec * frac).round())));
+        }
+      }
+    }
+
     _animIndex = _allPoints.isNotEmpty ? _allPoints.length - 1 : 0;
   }
 
@@ -2543,12 +2969,28 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     );
   }
 
+  String _fmtElapsed(Duration d) {
+    final sec = d.inSeconds < 0 ? 0 : d.inSeconds;
+    final h = sec ~/ 3600;
+    final m = (sec % 3600) ~/ 60;
+    final s = sec % 60;
+    return '${h}h ${m}m ${s}s';
+  }
+
   @override
   Widget build(BuildContext context) {
     final visiblePoints = _allPoints.isEmpty
         ? <LatLng>[]
         : _allPoints.sublist(0, _animIndex + 1);
     final List<Marker> markers = [];
+
+    final double currentKm =
+        _cumDistances.isNotEmpty ? _cumDistances[_animIndex] : 0.0;
+    final DateTime currentClock =
+        _pointTimes.isNotEmpty ? _pointTimes[_animIndex] : DateTime.now();
+    final Duration currentElapsed = _pointTimes.isNotEmpty
+        ? _pointTimes[_animIndex].difference(_pointTimes.first)
+        : Duration.zero;
 
     if (visiblePoints.isNotEmpty) {
       for (final s in _rawStops) {
@@ -2642,7 +3084,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
       ),
       floatingActionButton: _allPoints.length >= 2
           ? Padding(
-              padding: const EdgeInsets.only(bottom: 72),
+              padding: const EdgeInsets.only(bottom: 132),
               child: FloatingActionButton.extended(
                 onPressed: _togglePreview,
                 backgroundColor: _isPlaying ? Colors.red : widget.accentColor,
@@ -2702,8 +3144,60 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                     ],
                   ),
           ),
+
+          // Live Preview Progress Bar (Directly above Total Summary)
+          if (_allPoints.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              decoration: BoxDecoration(
+                color: widget.accentColor.withOpacity(0.1),
+                border: Border(
+                  top: BorderSide(color: widget.accentColor.withOpacity(0.25)),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Column(
+                    children: [
+                      Text('${currentKm.toStringAsFixed(2)} km',
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: kArrowColor)),
+                      const Text('Covered KM',
+                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    ],
+                  ),
+                  Column(
+                    children: [
+                      Text(_fmtElapsed(currentElapsed),
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: kArrowColor)),
+                      const Text('Elapsed Time',
+                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    ],
+                  ),
+                  Column(
+                    children: [
+                      Text(DateFormat('hh:mm:ss a').format(currentClock),
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              color: kRouteLineColor)),
+                      const Text('At Time',
+                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+          // Total Trip Summary Bar
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             color: Theme.of(context).cardColor,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -2712,33 +3206,33 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   children: [
                     Text('${widget.trip['distanceKm']} km',
                         style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: widget.accentColor)),
-                    const Text('Distance',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const Text('Total Distance',
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
                     Text(widget.durationText,
                         style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: widget.accentColor)),
-                    const Text('Duration',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    const Text('Total Duration',
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
                     Text('${_rawStops.length}',
                         style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.bold,
                             color: Colors.orange)),
                     const Text('Stops',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
+                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
                   ],
                 ),
               ],
