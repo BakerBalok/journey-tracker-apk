@@ -5,6 +5,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -20,11 +23,24 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Generate Android Project, Inject Permissions & Set Logo
+      - name: Ensure Permanent Keystore Exists
+        run: |
+          if [ ! -f "release.jks" ]; then
+            keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias journeykey -storepass journey123 -keypass journey123 -dname "CN=Riju De, OU=Dev, O=JourneyTracker, L=Kolkata, S=WB, C=IN"
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add release.jks
+            git commit -m "Add permanent signing keystore [skip ci]"
+            git push
+          fi
+
+      - name: Generate Android Project, Permissions, Logo & Signing
         run: |
           flutter create --org com.rijude --project-name journey_tracker .
-          
+          cp release.jks android/app/release.jks
+
           python3 -c '
+          import os
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           perms = """
@@ -41,6 +57,37 @@ jobs:
           """
           s = s.replace("<application", perms + "\n    <application", 1)
           open(p, "w").write(s)
+
+          kts = "android/app/build.gradle.kts"
+          groovy = "android/app/build.gradle"
+          if os.path.exists(kts):
+            g = open(kts).read()
+            sign_cfg = """    signingConfigs {
+                  create("release") {
+                      storeFile = file("release.jks")
+                      storePassword = "journey123"
+                      keyAlias = "journeykey"
+                      keyPassword = "journey123"
+                  }
+              }
+              buildTypes {"""
+            g = g.replace("    buildTypes {", sign_cfg, 1)
+            g = g.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+            open(kts, "w").write(g)
+          elif os.path.exists(groovy):
+            g = open(groovy).read()
+            sign_cfg = """    signingConfigs {
+                  release {
+                      storeFile file("release.jks")
+                      storePassword "journey123"
+                      keyAlias "journeykey"
+                      keyPassword "journey123"
+                  }
+              }
+              buildTypes {"""
+            g = g.replace("    buildTypes {", sign_cfg, 1)
+            g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+            open(groovy, "w").write(g)
           '
 
           if [ -f "app_icon.png" ]; then
@@ -58,9 +105,18 @@ jobs:
         run: |
           flutter pub get
           flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk Journey-Tracker.apk
 
-      - name: Upload APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Journey-Tracker-APK
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: Journey-Tracker.apk
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Journey Tracker Latest Release
+          files: Journey-Tracker.apk
+          make_latest: true
