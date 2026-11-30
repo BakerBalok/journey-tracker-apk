@@ -14,9 +14,13 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kAppVersion = 'App Version 1.6';
+const String kCurrentVersion = '1.7';
+const String kAppVersion = 'App Version $kCurrentVersion';
+const String kVersionJsonUrl =
+    'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
 const String kUpiId = '9735587711riju@ybl';
-const String kBackupFilePath = '/storage/emulated/0/Download/journey_tracker_backup.json';
+const String kBackupFilePath =
+    '/storage/emulated/0/Download/journey_tracker_backup.json';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,14 +28,17 @@ void main() {
 }
 
 Future<void> openGoogleMapsNav(double lat, double lng) async {
-  final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving');
+  final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
 }
 
-Future<void> openGoogleMapsRoute(double sLat, double sLng, double eLat, double eLng) async {
-  final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=driving');
+Future<void> openGoogleMapsRoute(
+    double sLat, double sLng, double eLat, double eLng) async {
+  final uri = Uri.parse(
+      'https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=driving');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -156,7 +163,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'ready': 'GPS चालू रखें और शुरू करें।',
     'tracking': 'बैकग्राउंड में ट्रैकिंग चालू है...',
     'saved': 'ट्रिप सेव हो गई!',
-    'clear_confirm': 'क्या आप ऐप और डिवाइस बैकअप से सभी डेटा हटाना चाहते हैं?',
+    'clear_confirm':
+        'क्या आप ऐप और डिवाइस बैकअप से सभी डेटा हटाना चाहते हैं?',
     'cancel': 'रद्द करें',
     'confirm': 'हटाएं',
     'view_map': 'मैप और प्रीव्यू देखने के लिए टैप करें',
@@ -472,13 +480,15 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light),
+        colorScheme:
+            ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
+        colorScheme:
+            ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
         scaffoldBackgroundColor: const Color(0xFF0F172A),
       ),
       home: HomePage(
@@ -546,7 +556,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   StreamSubscription<ServiceStatus>? _gpsSub;
   Timer? _timer;
 
-  String t(String key) => kTranslations[widget.lang]?[key] ?? kTranslations['en']![key]!;
+  String t(String key) =>
+      kTranslations[widget.lang]?[key] ?? kTranslations['en']![key]!;
 
   @override
   void initState() {
@@ -557,6 +568,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAndResumeActiveSession();
       await _checkGpsEnabledPrompt();
+      _checkForAppUpdate();
     });
   }
 
@@ -570,7 +582,103 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.dispose();
   }
 
-  // Sync trips & parking to device Download folder so data survives uninstall
+  bool _isNewerVersion(String latest, String current) {
+    final lParts = latest.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    final cParts = current.split('.').map((e) => int.tryParse(e) ?? 0).toList();
+    for (int i = 0; i < math.max(lParts.length, cParts.length); i++) {
+      final l = i < lParts.length ? lParts[i] : 0;
+      final c = i < cParts.length ? cParts[i] : 0;
+      if (l > c) return true;
+      if (l < c) return false;
+    }
+    return false;
+  }
+
+  Future<void> _checkForAppUpdate({bool manual = false}) async {
+    try {
+      final client = HttpClient();
+      final req = await client.getUrl(
+          Uri.parse('$kVersionJsonUrl?t=${DateTime.now().millisecondsSinceEpoch}'));
+      final res = await req.close();
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final Map<String, dynamic> data = jsonDecode(body);
+        final String latestVer =
+            (data['latest_version'] ?? kCurrentVersion).toString();
+        final String apkUrl = (data['apk_url'] ?? '').toString();
+        final List features = (data['features'] as List?) ?? [];
+
+        if (_isNewerVersion(latestVer, kCurrentVersion) && mounted) {
+          showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Row(
+                children: [
+                  Icon(Icons.system_update_rounded, color: widget.accentColor),
+                  const SizedBox(width: 8),
+                  Text('New Update v$latestVer'),
+                ],
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'A new version of Journey Tracker is available! What\'s new:',
+                    style: TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 10),
+                  ...features.map((f) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('• ',
+                                style: TextStyle(fontWeight: FontWeight.bold)),
+                            Expanded(
+                                child: Text(f.toString(),
+                                    style: const TextStyle(fontSize: 13))),
+                          ],
+                        ),
+                      )),
+                ],
+              ),
+              actions: [
+                TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Later')),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: Colors.white),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (apkUrl.isNotEmpty) openExternalLink(apkUrl);
+                  },
+                  icon: const Icon(Icons.download_rounded, size: 18),
+                  label: const Text('Update Now'),
+                ),
+              ],
+            ),
+          );
+        } else if (manual && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('You are already on the latest version!')),
+          );
+        }
+      }
+      client.close();
+    } catch (_) {
+      if (manual && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('Could not check for updates. Check internet.')),
+        );
+      }
+    }
+  }
+
   Future<void> _writeDeviceBackup() async {
     try {
       final file = File(kBackupFilePath);
@@ -605,7 +713,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
     }
 
-    // If app was freshly reinstalled and local prefs are empty, restore from device backup
     if (_trips.isEmpty && _parkingSpots.isEmpty) {
       try {
         final file = File(kBackupFilePath);
@@ -613,11 +720,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           final content = await file.readAsString();
           final Map<String, dynamic> backup = jsonDecode(content);
           if (backup['trips'] is List) {
-            _trips = (backup['trips'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
+            _trips = (backup['trips'] as List)
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
             await prefs.setString(_dbKey, jsonEncode(_trips));
           }
           if (backup['parkings'] is List) {
-            _parkingSpots = (backup['parkings'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
+            _parkingSpots = (backup['parkings'] as List)
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList();
             await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
           }
         }
@@ -690,9 +801,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             Text('GPS is Turned Off'),
           ],
         ),
-        content: const Text('Please turn ON your phone Location (GPS) to track your journey accurately.'),
+        content: const Text(
+            'Please turn ON your phone Location (GPS) to track your journey accurately.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
@@ -721,10 +834,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         pos.longitude,
       );
 
-      // Ignore impossible GPS teleportation (> 5 km in one ping)
       if (distMeters > 5000) return;
 
-      // Count movement reliably even in background/bus when speed may report 0
       if ((distMeters >= 8 && pos.speed >= 0.4) || distMeters >= 15) {
         setState(() {
           _totalKm += (distMeters / 1000.0);
@@ -780,11 +891,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       accuracy: LocationAccuracy.bestForNavigation,
       timeLimit: const Duration(seconds: 8),
     );
-    Position best = await Geolocator.getCurrentPosition(locationSettings: settings);
+    Position best =
+        await Geolocator.getCurrentPosition(locationSettings: settings);
     if (best.accuracy > 20) {
       await Future.delayed(const Duration(milliseconds: 1200));
       try {
-        final second = await Geolocator.getCurrentPosition(locationSettings: settings);
+        final second =
+            await Geolocator.getCurrentPosition(locationSettings: settings);
         if (second.accuracy < best.accuracy) best = second;
       } catch (_) {}
     }
@@ -838,7 +951,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await _saveParkingSpots();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Parking #${_parkingSpots.length} saved (${pos.accuracy.round()}m)!')),
+          SnackBar(
+              content: Text(
+                  'Parking #${_parkingSpots.length} saved (${pos.accuracy.round()}m)!')),
         );
       }
     } catch (_) {
@@ -848,15 +963,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     }
   }
 
-  Widget _parkTypeBtn(BuildContext ctx, String val, IconData icon, String lbl) {
+  Widget _parkTypeBtn(
+      BuildContext ctx, String val, IconData icon, String lbl) {
     return GestureDetector(
       onTap: () => Navigator.pop(ctx, val),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(radius: 22, backgroundColor: Colors.indigo, child: Icon(icon, color: Colors.white)),
+          CircleAvatar(
+              radius: 22,
+              backgroundColor: Colors.indigo,
+              child: Icon(icon, color: Colors.white)),
           const SizedBox(height: 4),
-          Text(lbl, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+          Text(lbl,
+              style:
+                  const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         ],
       ),
     );
@@ -865,7 +986,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void _showParkingHistorySheet() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
           return Padding(
@@ -873,12 +995,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(t('park_hist'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                Text(t('park_hist'),
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 if (_parkingSpots.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Text('No parking spots saved yet.', style: TextStyle(color: Colors.grey)),
+                    child: Text('No parking spots saved yet.',
+                        style: TextStyle(color: Colors.grey)),
                   )
                 else
                   Flexible(
@@ -893,22 +1018,28 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor: Colors.indigo,
-                              child: Icon(getParkingIcon(spot['type']), color: Colors.white, size: 20),
+                              child: Icon(getParkingIcon(spot['type']),
+                                  color: Colors.white, size: 20),
                             ),
-                            title: Text('Parking #$parkNumber (${spot['time']})', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                            subtitle: Text('${spot['date']}', style: const TextStyle(fontSize: 12)),
+                            title: Text('Parking #$parkNumber (${spot['time']})',
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.bold)),
+                            subtitle: Text('${spot['date']}',
+                                style: const TextStyle(fontSize: 12)),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.directions, color: Colors.green),
+                                  icon: const Icon(Icons.directions,
+                                      color: Colors.green),
                                   onPressed: () => openGoogleMapsNav(
                                     (spot['lat'] as num).toDouble(),
                                     (spot['lng'] as num).toDouble(),
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                  icon: const Icon(Icons.delete_outline,
+                                      color: Colors.red),
                                   onPressed: () async {
                                     setState(() => _parkingSpots.removeAt(i));
                                     setSheetState(() {});
@@ -945,7 +1076,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Enter any amount to support via UPI (PhonePe / GPay / Paytm):', style: TextStyle(fontSize: 13)),
+            const Text(
+                'Enter any amount to support via UPI (PhonePe / GPay / Paytm):',
+                style: TextStyle(fontSize: 13)),
             const SizedBox(height: 12),
             TextField(
               controller: amountCtrl,
@@ -969,9 +1102,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green, foregroundColor: Colors.white),
             onPressed: () {
               final amt = amountCtrl.text.trim();
               if (amt.isNotEmpty) {
@@ -987,7 +1122,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _roundSocialButton({required IconData icon, required Color color, required String label, required VoidCallback onTap}) {
+  Widget _roundSocialButton(
+      {required IconData icon,
+      required Color color,
+      required String label,
+      required VoidCallback onTap}) {
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -1004,7 +1143,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             child: Icon(icon, color: color, size: 26),
           ),
           const SizedBox(height: 6),
-          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(label,
+              style:
+                  const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );
@@ -1043,11 +1184,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 10),
-            const Text('Riju De', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const Text('App Developer • $kAppVersion', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const Text('Riju De',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const Text('App Developer • $kAppVersion',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
             const SizedBox(height: 20),
-
-            // Round Social Icons Row (All 4 clearly visible)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -1055,19 +1196,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   icon: Icons.camera_alt_rounded,
                   color: const Color(0xFFE1306C),
                   label: 'Instagram',
-                  onTap: () => openExternalLink('https://www.instagram.com/_riju_de/'),
+                  onTap: () =>
+                      openExternalLink('https://www.instagram.com/_riju_de/'),
                 ),
                 _roundSocialButton(
                   icon: Icons.facebook_rounded,
                   color: const Color(0xFF1877F2),
                   label: 'Facebook',
-                  onTap: () => openExternalLink('https://www.facebook.com/share/1EkPYfoepD/'),
+                  onTap: () => openExternalLink(
+                      'https://www.facebook.com/share/1EkPYfoepD/'),
                 ),
                 _roundSocialButton(
                   icon: Icons.play_circle_fill_rounded,
                   color: const Color(0xFFFF0000),
                   label: 'YouTube',
-                  onTap: () => openExternalLink('https://www.youtube.com/@riju_de'),
+                  onTap: () =>
+                      openExternalLink('https://www.youtube.com/@riju_de'),
                 ),
                 _roundSocialButton(
                   icon: Icons.email_rounded,
@@ -1078,8 +1222,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ],
             ),
             const SizedBox(height: 22),
-
-            // Donate / Buy Me a Coffee UPI Button
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -1087,15 +1229,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF5F259F),
                   foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () {
                   Navigator.pop(ctx);
                   _showDonateDialog();
                 },
                 icon: const Icon(Icons.coffee_rounded),
-                label: const Text('Buy Me a Coffee / Donate (UPI)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                label: const Text('Buy Me a Coffee / Donate (UPI)',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
               ),
+            ),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _checkForAppUpdate(manual: true);
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Check for Updates'),
             ),
           ],
         ),
@@ -1169,10 +1323,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Background Location'),
-          content: const Text('Select "Allow all the time" so tracking never stops when minimized.'),
+          content: const Text(
+              'Select "Allow all the time" so tracking never stops when minimized.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Later')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Allow All The Time')),
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Later')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Allow All The Time')),
           ],
         ),
       );
@@ -1215,11 +1374,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
-        setState(() => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
+        setState(
+            () => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
         _broadcastLive();
 
-        // Fallback poll every 15s if GPS stream pauses in background
-        if (_lastGpsPing != null && DateTime.now().difference(_lastGpsPing!).inSeconds >= 15) {
+        if (_lastGpsPing != null &&
+            DateTime.now().difference(_lastGpsPing!).inSeconds >= 15) {
           _lastGpsPing = DateTime.now();
           _pollBackgroundPositionFallback();
         }
@@ -1241,7 +1401,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
 
     await _posSub?.cancel();
-    _posSub = Geolocator.getPositionStream(locationSettings: settings).listen(_handleIncomingPosition);
+    _posSub = Geolocator.getPositionStream(locationSettings: settings)
+        .listen(_handleIncomingPosition);
   }
 
   Future<void> _finishJourney() async {
@@ -1250,7 +1411,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     await _clearActiveSession();
 
     final endTime = DateTime.now();
-    final durSec = _startTime != null ? endTime.difference(_startTime!).inSeconds : _elapsedSec;
+    final durSec = _startTime != null
+        ? endTime.difference(_startTime!).inSeconds
+        : _elapsedSec;
 
     final TripData trip = {
       'id': DateTime.now().millisecondsSinceEpoch,
@@ -1285,9 +1448,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         title: Text(t('clear_all')),
         content: Text(t('clear_confirm')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('cancel'))),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(t('cancel'))),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(t('confirm')),
           ),
@@ -1359,7 +1525,20 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         bars.add({'label': 'W$w', 'km': km});
       }
     } else if (_filter == 'yearly') {
-      const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+      const months = [
+        'J',
+        'F',
+        'M',
+        'A',
+        'M',
+        'J',
+        'J',
+        'A',
+        'S',
+        'O',
+        'N',
+        'D'
+      ];
       for (int m = 1; m <= 12; m++) {
         double km = 0;
         for (final item in _trips) {
@@ -1393,13 +1572,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
-    final innerColor = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+    final innerColor =
+        isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
     final filtered = _filteredTrips;
 
-    final sumKm = filtered.fold<double>(0.0, (p, e) => p + (e['distanceKm'] as num).toDouble()) +
+    final sumKm = filtered.fold<double>(
+            0.0, (p, e) => p + (e['distanceKm'] as num).toDouble()) +
         (_isTracking ? _totalKm : 0.0);
-    final sumSec = filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
-        (_isTracking ? _elapsedSec : 0);
+    final sumSec =
+        filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
+            (_isTracking ? _elapsedSec : 0);
     final chartData = _buildChartData();
 
     return Scaffold(
@@ -1408,14 +1590,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         elevation: 0,
         title: Text(
           t('title'),
-          style: TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
+          style:
+              TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.translate),
             onSelected: widget.onSelectLang,
             itemBuilder: (_) => kTranslations.entries
-                .map((e) => PopupMenuItem(value: e.key, child: Text(e.value['name']!)))
+                .map((e) =>
+                    PopupMenuItem(value: e.key, child: Text(e.value['name']!)))
                 .toList(),
           ),
           IconButton(
@@ -1441,7 +1625,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     decoration: BoxDecoration(
                       color: kAccentColors[idx],
                       shape: BoxShape.circle,
-                      border: selected ? Border.all(color: isDark ? Colors.white : Colors.black, width: 2.5) : null,
+                      border: selected
+                          ? Border.all(
+                              color: isDark ? Colors.white : Colors.black,
+                              width: 2.5)
+                          : null,
                     ),
                   ),
                 );
@@ -1455,7 +1643,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                ],
               ),
               child: Column(
                 children: [
@@ -1464,14 +1655,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: innerColor, borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(
+                              color: innerColor,
+                              borderRadius: BorderRadius.circular(12)),
                           child: Column(
                             children: [
-                              Text(t('dist'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              Text(t('dist'),
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
                               const SizedBox(height: 4),
                               Text(
                                 '${_totalKm.toStringAsFixed(2)} km',
-                                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: widget.accentColor),
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: widget.accentColor),
                               ),
                             ],
                           ),
@@ -1481,14 +1679,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: innerColor, borderRadius: BorderRadius.circular(12)),
+                          decoration: BoxDecoration(
+                              color: innerColor,
+                              borderRadius: BorderRadius.circular(12)),
                           child: Column(
                             children: [
-                              Text(t('dur'), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                              Text(t('dur'),
+                                  style: const TextStyle(
+                                      fontSize: 12, color: Colors.grey)),
                               const SizedBox(height: 4),
                               Text(
                                 _fmtHMS(_elapsedSec),
-                                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: widget.accentColor),
+                                style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.bold,
+                                    color: widget.accentColor),
                               ),
                             ],
                           ),
@@ -1502,8 +1707,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     style: const TextStyle(fontSize: 13, color: Colors.grey),
                   ),
                   const SizedBox(height: 14),
-
-                  // Start/Finish Button + Live Map Eye Button
                   Row(
                     children: [
                       Expanded(
@@ -1511,14 +1714,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           height: 52,
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: _isTracking ? Colors.red : widget.accentColor,
+                              backgroundColor:
+                                  _isTracking ? Colors.red : widget.accentColor,
                               foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14)),
                             ),
-                            onPressed: _isTracking ? _finishJourney : () => _startJourney(),
+                            onPressed: _isTracking
+                                ? _finishJourney
+                                : () => _startJourney(),
                             child: Text(
                               _isTracking ? t('finish_btn') : t('start_btn'),
-                              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.bold),
                             ),
                           ),
                         ),
@@ -1534,7 +1742,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             padding: EdgeInsets.zero,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(color: widget.accentColor, width: 1.5),
+                              side: BorderSide(
+                                  color: widget.accentColor, width: 1.5),
                             ),
                           ),
                           onPressed: () {
@@ -1571,7 +1780,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(16),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8)],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.06), blurRadius: 8)
+                ],
               ),
               child: Row(
                 children: [
@@ -1581,11 +1793,13 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         backgroundColor: Colors.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _isMarkingParking ? null : _markParking,
                       icon: const Icon(Icons.local_parking, size: 18),
-                      label: Text(_isMarkingParking ? '...' : t('mark_park'), style: const TextStyle(fontSize: 12)),
+                      label: Text(_isMarkingParking ? '...' : t('mark_park'),
+                          style: const TextStyle(fontSize: 12)),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1595,7 +1809,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                         backgroundColor: Colors.teal,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 11),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
                       ),
                       onPressed: _parkingSpots.isEmpty
                           ? null
@@ -1604,7 +1819,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                                 (_parkingSpots.first['lng'] as num).toDouble(),
                               ),
                       icon: const Icon(Icons.directions_bike, size: 18),
-                      label: Text(t('go_park'), style: const TextStyle(fontSize: 12)),
+                      label: Text(t('go_park'),
+                          style: const TextStyle(fontSize: 12)),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -1624,7 +1840,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                ],
               ),
               child: Column(
                 children: [
@@ -1658,7 +1877,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      _sumBox(innerColor, sumKm.toStringAsFixed(2), t('total_km')),
+                      _sumBox(
+                          innerColor, sumKm.toStringAsFixed(2), t('total_km')),
                       const SizedBox(width: 8),
                       _sumBox(innerColor, _fmtHMSText(sumSec), t('total_time')),
                       const SizedBox(width: 8),
@@ -1680,28 +1900,39 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(18),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)],
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                ],
               ),
               child: Column(
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(t('history'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                      Text(t('history'),
+                          style: const TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.bold)),
                       TextButton(
-                        onPressed: _trips.isEmpty && _parkingSpots.isEmpty ? null : _clearAllData,
-                        child: Text(t('clear_all'), style: const TextStyle(color: Colors.red, fontSize: 12)),
+                        onPressed: _trips.isEmpty && _parkingSpots.isEmpty
+                            ? null
+                            : _clearAllData,
+                        child: Text(t('clear_all'),
+                            style: const TextStyle(
+                                color: Colors.red, fontSize: 12)),
                       ),
                     ],
                   ),
                   if (filtered.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      child: Text(t('no_trips'), style: const TextStyle(color: Colors.grey)),
+                      child: Text(t('no_trips'),
+                          style: const TextStyle(color: Colors.grey)),
                     )
                   else
                     ...filtered.map((item) {
-                      final dateStr = DateFormat('dd MMM yyyy').format(DateTime.parse(item['dateISO']));
+                      final dateStr = DateFormat('dd MMM yyyy')
+                          .format(DateTime.parse(item['dateISO']));
                       return GestureDetector(
                         onTap: () {
                           Navigator.push(
@@ -1723,7 +1954,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           decoration: BoxDecoration(
                             color: innerColor,
                             borderRadius: BorderRadius.circular(12),
-                            border: Border(left: BorderSide(color: widget.accentColor, width: 4)),
+                            border: Border(
+                                left: BorderSide(
+                                    color: widget.accentColor, width: 4)),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1731,15 +1964,27 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(dateStr, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                                  Text('${item['startStr']} - ${item['endStr']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                  Text(_fmtHMSText(item['durationSec']), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                  Text(dateStr,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13)),
+                                  Text(
+                                      '${item['startStr']} - ${item['endStr']}',
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.grey)),
+                                  Text(_fmtHMSText(item['durationSec']),
+                                      style: const TextStyle(
+                                          fontSize: 12, color: Colors.grey)),
                                   const SizedBox(height: 3),
                                   Row(
                                     children: [
-                                      Icon(Icons.play_circle_outline, size: 14, color: widget.accentColor),
+                                      Icon(Icons.play_circle_outline,
+                                          size: 14, color: widget.accentColor),
                                       const SizedBox(width: 4),
-                                      Text(t('view_map'), style: TextStyle(fontSize: 11, color: widget.accentColor)),
+                                      Text(t('view_map'),
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              color: widget.accentColor)),
                                     ],
                                   ),
                                 ],
@@ -1747,11 +1992,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
-                                  Text('${item['distanceKm']} km', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: widget.accentColor)),
+                                  Text('${item['distanceKm']} km',
+                                      style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: widget.accentColor)),
                                   const SizedBox(height: 6),
                                   GestureDetector(
                                     onTap: () => _deleteTrip(item['id']),
-                                    child: Text(t('delete'), style: const TextStyle(fontSize: 12, color: Colors.red)),
+                                    child: Text(t('delete'),
+                                        style: const TextStyle(
+                                            fontSize: 12, color: Colors.red)),
                                   ),
                                 ],
                               ),
@@ -1765,15 +2016,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 18),
 
-            // Clickable Developer Profile Pill & App Version 1.6
+            // Clickable Developer Profile Pill & App Version 1.7
             GestureDetector(
               onTap: _showDeveloperSheet,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: BorderRadius.circular(30),
-                  border: Border.all(color: widget.accentColor.withOpacity(0.35)),
+                  border:
+                      Border.all(color: widget.accentColor.withOpacity(0.35)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1783,15 +2036,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                       backgroundImage: AssetImage('developer.jpg'),
                     ),
                     const SizedBox(width: 8),
-                    const Text('Developed by Riju De', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Text('Developed by Riju De',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(width: 4),
-                    Icon(Icons.info_outline_rounded, size: 15, color: widget.accentColor),
+                    Icon(Icons.info_outline_rounded,
+                        size: 15, color: widget.accentColor),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 6),
-            const Text(kAppVersion, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey)),
+            const Text(kAppVersion,
+                style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: Colors.grey)),
           ],
         ),
       ),
@@ -1806,7 +2066,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     return Container(
       padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
       height: 155,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1826,12 +2087,18 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   width: data.length > 8 ? 10 : 18,
                   height: barHeight,
                   decoration: BoxDecoration(
-                    color: km > 0 ? widget.accentColor : Colors.grey.withOpacity(0.25),
+                    color: km > 0
+                        ? widget.accentColor
+                        : Colors.grey.withOpacity(0.25),
                     borderRadius: BorderRadius.circular(5),
                   ),
                 ),
                 const SizedBox(height: 5),
-                Text(d['label'], style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: Colors.grey)),
+                Text(d['label'],
+                    style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey)),
               ],
             ),
           );
@@ -1844,10 +2111,15 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
         child: Column(
           children: [
-            Text(val, style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: widget.accentColor)),
+            Text(val,
+                style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: widget.accentColor)),
             const SizedBox(height: 2),
             Text(lbl, style: const TextStyle(fontSize: 11, color: Colors.grey)),
           ],
@@ -1857,14 +2129,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-Widget _build3DPin({required Color topColor, required Color bottomColor, required IconData icon, required String label}) {
+Widget _build3DPin(
+    {required Color topColor,
+    required Color bottomColor,
+    required IconData icon,
+    required String label}) {
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-        child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+        decoration: BoxDecoration(
+            color: Colors.black87, borderRadius: BorderRadius.circular(6)),
+        child: Text(label,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
       ),
       const SizedBox(height: 2),
       Container(
@@ -1872,9 +2151,17 @@ Widget _build3DPin({required Color topColor, required Color bottomColor, require
         height: 34,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [topColor, bottomColor]),
+          gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [topColor, bottomColor]),
           border: Border.all(color: Colors.white, width: 2.5),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.4), blurRadius: 6, offset: const Offset(0, 4))],
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withOpacity(0.4),
+                blurRadius: 6,
+                offset: const Offset(0, 4))
+          ],
         ),
         child: Icon(icon, color: Colors.white, size: 18),
       ),
@@ -1888,8 +2175,14 @@ Widget _buildStopDot(String timeLabel) {
     children: [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(color: Colors.orange.shade900, borderRadius: BorderRadius.circular(5)),
-        child: Text(timeLabel, style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.bold)),
+        decoration: BoxDecoration(
+            color: Colors.orange.shade900,
+            borderRadius: BorderRadius.circular(5)),
+        child: Text(timeLabel,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 8.5,
+                fontWeight: FontWeight.bold)),
       ),
       const SizedBox(height: 2),
       Container(
@@ -1899,7 +2192,9 @@ Widget _buildStopDot(String timeLabel) {
           color: Colors.orange,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 2.5),
-          boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 4)],
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.35), blurRadius: 4)
+          ],
         ),
       ),
     ],
@@ -1915,7 +2210,12 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
       decoration: BoxDecoration(
         color: Colors.white,
         shape: BoxShape.circle,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.25), blurRadius: 6, offset: const Offset(0, 2))],
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.25),
+              blurRadius: 6,
+              offset: const Offset(0, 2))
+        ],
       ),
       child: Transform.rotate(
         angle: rotationDeg * math.pi / 180,
@@ -1925,7 +2225,11 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
             Icon(Icons.explore_rounded, color: Color(0xFF1E293B), size: 28),
             Positioned(
               top: 3,
-              child: Text('N', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, color: Colors.red)),
+              child: Text('N',
+                  style: TextStyle(
+                      fontSize: 8,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.red)),
             ),
           ],
         ),
@@ -1941,7 +2245,8 @@ double _calcBearing(LatLng start, LatLng end) {
   final lon2 = end.longitude * math.pi / 180;
   final dLon = lon2 - lon1;
   final y = math.sin(dLon) * math.cos(lat2);
-  final x = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
+  final x = math.cos(lat1) * math.sin(lat2) -
+      math.sin(lat1) * math.cos(lat2) * math.cos(dLon);
   return math.atan2(y, x);
 }
 
@@ -1979,12 +2284,14 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           final int sec = (data['durationSec'] as int?) ?? 0;
 
           final List<LatLng> points = rawRoute
-              .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
+              .map((p) =>
+                  LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
               .toList();
 
           if (points.isEmpty) {
             return const Center(
-              child: Text('Start your journey to see live route on map.', style: TextStyle(color: Colors.grey)),
+              child: Text('Start your journey to see live route on map.',
+                  style: TextStyle(color: Colors.grey)),
             );
           }
 
@@ -1992,7 +2299,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           for (final s in rawStops) {
             markers.add(
               Marker(
-                point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
+                point: LatLng(
+                    (s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
                 width: 64,
                 height: 36,
                 child: _buildStopDot(s['time'] ?? 'STOP'),
@@ -2002,7 +2310,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           for (final pk in rawParks) {
             markers.add(
               Marker(
-                point: LatLng((pk['lat'] as num).toDouble(), (pk['lng'] as num).toDouble()),
+                point: LatLng((pk['lat'] as num).toDouble(),
+                    (pk['lng'] as num).toDouble()),
                 width: 60,
                 height: 58,
                 child: _build3DPin(
@@ -2029,7 +2338,9 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
             ),
           );
 
-          final double angle = points.length >= 2 ? _calcBearing(points[points.length - 2], points.last) : 0.0;
+          final double angle = points.length >= 2
+              ? _calcBearing(points[points.length - 2], points.last)
+              : 0.0;
           markers.add(
             Marker(
               point: points.last,
@@ -2037,7 +2348,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
               height: 42,
               child: Transform.rotate(
                 angle: angle,
-                child: const Icon(Icons.navigation, color: kArrowColor, size: 36),
+                child: const Icon(Icons.navigation,
+                    color: kArrowColor, size: 36),
               ),
             ),
           );
@@ -2064,12 +2376,16 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                          urlTemplate:
+                              'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
                           userAgentPackageName: 'com.rijude.journey_tracker',
                         ),
                         PolylineLayer(
                           polylines: [
-                            Polyline(points: points, color: kRouteLineColor, strokeWidth: 5.5),
+                            Polyline(
+                                points: points,
+                                color: kRouteLineColor,
+                                strokeWidth: 5.5),
                           ],
                         ),
                         MarkerLayer(markers: markers),
@@ -2092,9 +2408,21 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Text('${km.toStringAsFixed(2)} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
-                    Text('$h:$m:$s', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
-                    const Text('LIVE', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Colors.red)),
+                    Text('${km.toStringAsFixed(2)} km',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: widget.accentColor)),
+                    Text('$h:$m:$s',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: widget.accentColor)),
+                    const Text('LIVE',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.red)),
                   ],
                 ),
               ),
@@ -2168,7 +2496,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
       if (_animIndex >= _allPoints.length - 1) _animIndex = 0;
     });
 
-    final int stepMs = math.max(60, math.min(350, (8000 / _allPoints.length).round()));
+    final int stepMs =
+        math.max(60, math.min(350, (8000 / _allPoints.length).round()));
     _animTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) {
       if (_animIndex < _allPoints.length - 1) {
         setState(() => _animIndex++);
@@ -2204,7 +2533,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              openGoogleMapsRoute(startPt.latitude, startPt.longitude, endPt.latitude, endPt.longitude);
+              openGoogleMapsRoute(startPt.latitude, startPt.longitude,
+                  endPt.latitude, endPt.longitude);
             },
             child: const Text('Start to Finish'),
           ),
@@ -2215,14 +2545,17 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final visiblePoints = _allPoints.isEmpty ? <LatLng>[] : _allPoints.sublist(0, _animIndex + 1);
+    final visiblePoints = _allPoints.isEmpty
+        ? <LatLng>[]
+        : _allPoints.sublist(0, _animIndex + 1);
     final List<Marker> markers = [];
 
     if (visiblePoints.isNotEmpty) {
       for (final s in _rawStops) {
         markers.add(
           Marker(
-            point: LatLng((s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
+            point: LatLng(
+                (s['lat'] as num).toDouble(), (s['lng'] as num).toDouble()),
             width: 64,
             height: 36,
             child: _buildStopDot(s['time'] ?? 'STOP'),
@@ -2233,7 +2566,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
       for (final pk in _rawParks) {
         markers.add(
           Marker(
-            point: LatLng((pk['lat'] as num).toDouble(), (pk['lng'] as num).toDouble()),
+            point: LatLng(
+                (pk['lat'] as num).toDouble(), (pk['lng'] as num).toDouble()),
             width: 60,
             height: 58,
             child: _build3DPin(
@@ -2276,7 +2610,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         );
       } else {
         final double angle = visiblePoints.length >= 2
-            ? _calcBearing(visiblePoints[visiblePoints.length - 2], visiblePoints.last)
+            ? _calcBearing(
+                visiblePoints[visiblePoints.length - 2], visiblePoints.last)
             : 0.0;
         markers.add(
           Marker(
@@ -2298,7 +2633,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         actions: [
           if (_allPoints.isNotEmpty)
             TextButton.icon(
-              onPressed: () => _showNavigateDialog(context, _allPoints.first, _allPoints.last),
+              onPressed: () =>
+                  _showNavigateDialog(context, _allPoints.first, _allPoints.last),
               icon: const Icon(Icons.navigation_rounded),
               label: const Text('Navigate'),
             ),
@@ -2311,7 +2647,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 onPressed: _togglePreview,
                 backgroundColor: _isPlaying ? Colors.red : widget.accentColor,
                 foregroundColor: Colors.white,
-                icon: Icon(_isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                icon: Icon(
+                    _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 label: Text(_isPlaying ? 'Pause' : 'Preview'),
               ),
             )
@@ -2320,7 +2657,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         children: [
           Expanded(
             child: _allPoints.isEmpty
-                ? Center(child: Text(widget.noRouteMsg, style: const TextStyle(color: Colors.grey)))
+                ? Center(
+                    child: Text(widget.noRouteMsg,
+                        style: const TextStyle(color: Colors.grey)))
                 : Stack(
                     children: [
                       FlutterMap(
@@ -2330,18 +2669,23 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           initialZoom: 15.5,
                           onPositionChanged: (pos, _) {
                             if (_rotation != _mapCtrl.camera.rotation) {
-                              setState(() => _rotation = _mapCtrl.camera.rotation);
+                              setState(
+                                  () => _rotation = _mapCtrl.camera.rotation);
                             }
                           },
                         ),
                         children: [
                           TileLayer(
-                            urlTemplate: 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                            urlTemplate:
+                                'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
                             userAgentPackageName: 'com.rijude.journey_tracker',
                           ),
                           PolylineLayer(
                             polylines: [
-                              Polyline(points: visiblePoints, color: kRouteLineColor, strokeWidth: 5.5),
+                              Polyline(
+                                  points: visiblePoints,
+                                  color: kRouteLineColor,
+                                  strokeWidth: 5.5),
                             ],
                           ),
                           MarkerLayer(markers: markers),
@@ -2366,20 +2710,35 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               children: [
                 Column(
                   children: [
-                    Text('${widget.trip['distanceKm']} km', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
-                    const Text('Distance', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text('${widget.trip['distanceKm']} km',
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: widget.accentColor)),
+                    const Text('Distance',
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
-                    Text(widget.durationText, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: widget.accentColor)),
-                    const Text('Duration', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text(widget.durationText,
+                        style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: widget.accentColor)),
+                    const Text('Duration',
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
                 Column(
                   children: [
-                    Text('${_rawStops.length}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.orange)),
-                    const Text('Stops', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    Text('${_rawStops.length}',
+                        style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.orange)),
+                    const Text('Stops',
+                        style: TextStyle(fontSize: 12, color: Colors.grey)),
                   ],
                 ),
               ],
