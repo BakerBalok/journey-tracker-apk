@@ -1,9 +1,9 @@
 {
-  "latest_version": "1.8",
+  "latest_version": "1.9",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Location-based Emergency SOS contacts",
-    "Live KM & Clock Time progress during Route Preview",
-    "Auto-reset counters on Finish & updated UPI ID"
+    "Bottom Navigation Bar: Home, Nearby, Profile & Settings",
+    "Clutter-free Nearby Map (ATM, Petrol, EV Charging, Medical, Pay & Use, Water)",
+    "Rider Profile with Daily KM Goal, Fuel Cost & SOS Blood Group"
   ]
 }
