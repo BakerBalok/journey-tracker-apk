@@ -44,9 +44,11 @@ Future<void> openGoogleMapsRoute(
   } catch (_) {}
 }
 
-Future<void> openNearestPlaceSearch(String query, double lat, double lng) async {
+Future<void> openNearestPlaceSearch(
+    String query, double lat, double lng) async {
   final encoded = Uri.encodeComponent(query);
-  final uri = Uri.parse('https://www.google.com/maps/search/$encoded/@$lat,$lng,15z');
+  final uri =
+      Uri.parse('https://www.google.com/maps/search/$encoded/@$lat,$lng,15z');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -624,7 +626,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       final res = await req.close();
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
-        final Map<String, dynamic> data = jsonDecode(body);
+        final TripData data = jsonDecode(body);
         final String latestVer =
             (data['latest_version'] ?? kCurrentVersion).toString();
         final String apkUrl = (data['apk_url'] ?? '').toString();
@@ -728,11 +730,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
     if (rawTrips != null) {
       final List decoded = jsonDecode(rawTrips);
-      _trips = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
+      _trips = decoded.map((e) => TripData.from(e)).toList();
     }
     if (rawParks != null) {
       final List decoded = jsonDecode(rawParks);
-      _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
+      _parkingSpots = decoded.map((e) => TripData.from(e)).toList();
     }
 
     if (_trips.isEmpty && _parkingSpots.isEmpty) {
@@ -740,16 +742,16 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         final file = File(kBackupFilePath);
         if (await file.exists()) {
           final content = await file.readAsString();
-          final Map<String, dynamic> backup = jsonDecode(content);
+          final TripData backup = jsonDecode(content);
           if (backup['trips'] is List) {
             _trips = (backup['trips'] as List)
-                .map((e) => Map<String, dynamic>.from(e))
+                .map((e) => TripData.from(e))
                 .toList();
             await prefs.setString(_dbKey, jsonEncode(_trips));
           }
           if (backup['parkings'] is List) {
             _parkingSpots = (backup['parkings'] as List)
-                .map((e) => Map<String, dynamic>.from(e))
+                .map((e) => TripData.from(e))
                 .toList();
             await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
           }
@@ -916,7 +918,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Location-Aware SOS Emergency Bottom Sheet
   Future<void> _showSosBottomSheet() async {
     if (!await _requestAllPermissions()) return;
     if (!mounted) return;
@@ -1330,7 +1331,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final raw = prefs.getString(_activeKey);
     if (raw != null) {
       try {
-        final Map<String, dynamic> data = jsonDecode(raw);
+        final TripData data = jsonDecode(raw);
         _startTime = DateTime.parse(data['startTimeISO']);
         _totalKm = (data['totalKm'] as num).toDouble();
         _lastLat = (data['lastLat'] as num?)?.toDouble();
@@ -1476,7 +1477,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       'parkings': List.from(_tripParkings),
     };
 
-    // Save trip & reset live top card counters to 0
     setState(() {
       _isTracking = false;
       _trips.insert(0, trip);
@@ -1652,7 +1652,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
-          // SOS Emergency Button next to Language & Theme
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             child: ElevatedButton.icon(
@@ -2206,7 +2205,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   }
 }
 
-// Location-Aware SOS Emergency Sheet
 class _SosSheetContent extends StatefulWidget {
   final double? lastLat;
   final double? lastLng;
@@ -2255,8 +2253,8 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
-          final Map<String, dynamic> data = jsonDecode(body);
-          final addr = (data['address'] as Map<String, dynamic>?) ?? {};
+          final TripData data = jsonDecode(body);
+          final addr = (data['address'] as TripData?) ?? {};
           final suburb = addr['suburb'] ??
               addr['neighbourhood'] ??
               addr['village'] ??
@@ -2297,7 +2295,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
     if (mounted) setState(() => _loading = false);
   }
 
-  List> _getRegionalEmergencyContacts() {
+  List<TripData> _getRegionalEmergencyContacts() {
     if (_countryCode == 'US' || _countryCode == 'CA') {
       return [
         {
@@ -2322,7 +2320,6 @@ class _SosSheetContentState extends State<_SosSheetContent> {
       ];
     }
 
-    // India & State-Specific Emergency Numbers
     final bool isWestBengal =
         _stateName.toLowerCase().contains('west bengal') ||
             _areaName.toLowerCase().contains('kolkata') ||
@@ -2863,7 +2860,6 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         DateTime.tryParse((widget.trip['dateISO'] ?? '').toString()) ??
             DateTime.now();
 
-    // Precompute cumulative distance and timestamp at each route point
     _cumDistances = [];
     _pointTimes = [];
 
@@ -3145,7 +3141,6 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   ),
           ),
 
-          // Live Preview Progress Bar (Directly above Total Summary)
           if (_allPoints.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
@@ -3195,7 +3190,6 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               ),
             ),
 
-          // Total Trip Summary Bar
           Container(
             padding: const EdgeInsets.all(14),
             color: Theme.of(context).cardColor,
