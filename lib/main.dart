@@ -2,9 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' hide ServiceStatus;
@@ -14,7 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '1.9';
+const String kCurrentVersion = '2.0';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -63,6 +67,14 @@ Future<void> makePhoneCall(String number) async {
 
 Future<void> sendEmergencySms(String message) async {
   final uri = Uri.parse('sms:?body=${Uri.encodeComponent(message)}');
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+Future<void> shareShiftReport(String text) async {
+  final uri =
+      Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -596,12 +608,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
   static const String _activeKey = 'active_session_v2';
   static const String _parkingKey = 'parking_db_v1';
-  static const String _profileKey = 'rider_profile_v1';
+  static const String _profileKey = 'rider_profile_v2';
+  static const String _earningsKey = 'rider_earnings_v1';
 
   int _navIndex = 0;
 
   List<TripData> _trips = [];
   List<TripData> _parkingSpots = [];
+  List<TripData> _earnings = [];
   TripData _profile = {
     'name': '',
     'phone': '',
@@ -611,7 +625,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     'emergencyPhone': '',
     'dailyGoalKm': 50.0,
     'costPerKm': 2.0,
+    'serviceIntervalKm': 2000.0,
+    'lastServiceKm': 0.0,
+    'photoBase64': '',
   };
+
+  bool _isEditingProfile = true;
+  bool _voiceAlertsEnabled = true;
+  int _lastSpokenKm = 0;
 
   String _filter = 'daily';
 
@@ -632,6 +653,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _gpsDialogOpen = false;
 
   final ValueNotifier<TripData> _liveNotifier = ValueNotifier<TripData>({});
+  final FlutterLocalNotificationsPlugin _notifications =
+      FlutterLocalNotificationsPlugin();
+  final FlutterTts _tts = FlutterTts();
 
   // Profile Controllers
   final TextEditingController _nameCtrl = TextEditingController();
@@ -640,6 +664,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final TextEditingController _emergencyCtrl = TextEditingController();
   final TextEditingController _goalKmCtrl = TextEditingController(text: '50');
   final TextEditingController _costKmCtrl = TextEditingController(text: '2.0');
+  final TextEditingController _serviceKmCtrl =
+      TextEditingController(text: '2000');
 
   StreamSubscription<Position>? _posSub;
   StreamSubscription<ServiceStatus>? _gpsSub;
@@ -652,6 +678,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _initNotificationsAndTts();
     _loadAllDataWithBackupRestore();
     _listenToGpsStatus();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -668,13 +695,65 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _gpsSub?.cancel();
     _timer?.cancel();
     _liveNotifier.dispose();
+    _tts.stop();
     _nameCtrl.dispose();
     _phoneCtrl.dispose();
     _vehicleNoCtrl.dispose();
     _emergencyCtrl.dispose();
     _goalKmCtrl.dispose();
     _costKmCtrl.dispose();
+    _serviceKmCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _initNotificationsAndTts() async {
+    const AndroidInitializationSettings androidInit =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const InitializationSettings initSettings =
+        InitializationSettings(android: androidInit);
+    await _notifications.initialize(initSettings);
+
+    final prefs = await SharedPreferences.getInstance();
+    _voiceAlertsEnabled = prefs.getBool('voice_alerts') ?? true;
+
+    try {
+      await _tts.setLanguage('en-IN');
+      await _tts.setSpeechRate(0.5);
+      await _tts.setVolume(1.0);
+    } catch (_) {}
+
+    await _updateTopStatusNotification(
+      title: 'Journey Tracker is Running',
+      body: 'Ready to track your ride • Tap to open app',
+    );
+  }
+
+  Future<void> _updateTopStatusNotification(
+      {required String title, required String body}) async {
+    const AndroidNotificationDetails androidDetails =
+        AndroidNotificationDetails(
+      'journey_status_channel',
+      'App Running Status',
+      channelDescription: 'Persistent notification while Journey Tracker runs',
+      importance: Importance.low,
+      priority: Priority.low,
+      ongoing: true,
+      autoCancel: false,
+      showWhen: false,
+    );
+    const NotificationDetails details =
+        NotificationDetails(android: androidDetails);
+    try {
+      await _notifications.show(101, title, body, details);
+    } catch (_) {}
+  }
+
+  Future<void> _speakVoice(String text) async {
+    if (!_voiceAlertsEnabled) return;
+    try {
+      await _tts.stop();
+      await _tts.speak(text);
+    } catch (_) {}
   }
 
   void _syncProfileControllers() {
@@ -684,6 +763,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _emergencyCtrl.text = (_profile['emergencyPhone'] ?? '').toString();
     _goalKmCtrl.text = (_profile['dailyGoalKm'] ?? 50.0).toString();
     _costKmCtrl.text = (_profile['costPerKm'] ?? 2.0).toString();
+    _serviceKmCtrl.text = (_profile['serviceIntervalKm'] ?? 2000.0).toString();
+    _isEditingProfile = (_profile['name'] ?? '').toString().trim().isEmpty;
   }
 
   bool _isNewerVersion(String latest, String current) {
@@ -790,6 +871,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         'trips': _trips,
         'parkings': _parkingSpots,
         'profile': _profile,
+        'earnings': _earnings,
       });
       await file.writeAsString(payload);
     } catch (_) {}
@@ -809,6 +891,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final rawTrips = prefs.getString(_dbKey);
     final rawParks = prefs.getString(_parkingKey);
     final rawProf = prefs.getString(_profileKey);
+    final rawEarn = prefs.getString(_earningsKey);
 
     if (rawTrips != null) {
       final List decoded = jsonDecode(rawTrips);
@@ -820,6 +903,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
     if (rawProf != null) {
       _profile = TripData.from(jsonDecode(rawProf));
+    }
+    if (rawEarn != null) {
+      final List decoded = jsonDecode(rawEarn);
+      _earnings = decoded.map((e) => TripData.from(e)).toList();
     }
 
     if (_trips.isEmpty && _parkingSpots.isEmpty) {
@@ -844,6 +931,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             _profile = TripData.from(backup['profile']);
             await prefs.setString(_profileKey, jsonEncode(_profile));
           }
+          if (backup['earnings'] is List) {
+            _earnings = (backup['earnings'] as List)
+                .map((e) => TripData.from(e))
+                .toList();
+            await prefs.setString(_earningsKey, jsonEncode(_earnings));
+          }
         }
       } catch (_) {}
     }
@@ -864,23 +957,73 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _writeDeviceBackup();
   }
 
+  Future<void> _saveEarnings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_earningsKey, jsonEncode(_earnings));
+    await _writeDeviceBackup();
+  }
+
+  Future<void> _pickRiderPhoto(ImageSource source) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? picked = await picker.pickImage(
+        source: source,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 78,
+      );
+      if (picked != null) {
+        final Uint8List bytes = await picked.readAsBytes();
+        setState(() {
+          _profile['photoBase64'] = base64Encode(bytes);
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not pick photo. Try again.')),
+        );
+      }
+    }
+  }
+
   Future<void> _saveProfile() async {
+    final String name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your Rider Name first.')),
+      );
+      return;
+    }
+
+    final bool hasCustomPhoto =
+        (_profile['photoBase64'] ?? '').toString().isNotEmpty;
+
     setState(() {
-      _profile['name'] = _nameCtrl.text.trim();
+      _profile['name'] = name;
       _profile['phone'] = _phoneCtrl.text.trim();
       _profile['vehicleNo'] = _vehicleNoCtrl.text.trim().toUpperCase();
       _profile['emergencyPhone'] = _emergencyCtrl.text.trim();
       _profile['dailyGoalKm'] =
           double.tryParse(_goalKmCtrl.text.trim()) ?? 50.0;
       _profile['costPerKm'] = double.tryParse(_costKmCtrl.text.trim()) ?? 2.0;
+      _profile['serviceIntervalKm'] =
+          double.tryParse(_serviceKmCtrl.text.trim()) ?? 2000.0;
+      _isEditingProfile = false;
     });
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileKey, jsonEncode(_profile));
     await _writeDeviceBackup();
+
     if (mounted) {
       FocusScope.of(context).unfocus();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Rider Profile saved successfully!')),
+        SnackBar(
+          content: Text(hasCustomPhoto
+              ? 'Rider Profile saved!'
+              : 'Profile saved with Default Rider Photo!'),
+        ),
       );
     }
   }
@@ -985,6 +1128,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ]);
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
+
+        // Voice Milestone Alert every 1 KM
+        final int wholeKm = _totalKm.floor();
+        if (wholeKm > _lastSpokenKm && wholeKm >= 1) {
+          _lastSpokenKm = wholeKm;
+          _speakVoice(wholeKm == 1
+              ? 'You have completed 1 kilometer.'
+              : 'You have completed $wholeKm kilometers.');
+        }
+
         _saveActiveSession();
         _broadcastLive();
       } else if (_lastMoveTime != null &&
@@ -1110,6 +1263,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _statusMsg = 'Parking marked (${pos.accuracy.round()}m accuracy)';
       });
       await _saveParkingSpots();
+      _speakVoice('Parking location saved.');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1218,6 +1372,73 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _showAddEarningDialog() {
+    final codCtrl = TextEditingController();
+    final onlineCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.account_balance_wallet_rounded, color: Colors.green),
+            SizedBox(width: 8),
+            Text('Add Delivery Earning'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: codCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                prefixText: '₹ ',
+                labelText: 'COD Cash Collected (in hand)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: onlineCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                prefixText: '₹ ',
+                labelText: 'Online / UPI Earning',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green, foregroundColor: Colors.white),
+            onPressed: () async {
+              final double cod = double.tryParse(codCtrl.text.trim()) ?? 0.0;
+              final double onl =
+                  double.tryParse(onlineCtrl.text.trim()) ?? 0.0;
+              if (cod > 0 || onl > 0) {
+                setState(() {
+                  _earnings.insert(0, {
+                    'id': DateTime.now().millisecondsSinceEpoch,
+                    'dateISO': DateTime.now().toIso8601String(),
+                    'cod': cod,
+                    'online': onl,
+                  });
+                });
+                await _saveEarnings();
+              }
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
       ),
     );
   }
@@ -1340,6 +1561,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final TripData data = jsonDecode(raw);
         _startTime = DateTime.parse(data['startTimeISO']);
         _totalKm = (data['totalKm'] as num).toDouble();
+        _lastSpokenKm = _totalKm.floor();
         _lastLat = (data['lastLat'] as num?)?.toDouble();
         _lastLng = (data['lastLng'] as num?)?.toDouble();
         _routePoints = List.from(data['route'] ?? []);
@@ -1407,12 +1629,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (!await _requestAllPermissions()) return;
       _startTime = DateTime.now();
       _totalKm = 0.0;
+      _lastSpokenKm = 0;
       _lastLat = null;
       _lastLng = null;
       _routePoints = [];
       _stops = [];
       _tripParkings = [];
       _elapsedSec = 0;
+      _speakVoice('Journey started. Drive safely.');
     }
 
     setState(() {
@@ -1432,6 +1656,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         setState(
             () => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
         _broadcastLive();
+
+        if (_elapsedSec % 5 == 0) {
+          _updateTopStatusNotification(
+            title: 'Journey Tracker Running • ${_totalKm.toStringAsFixed(2)} km',
+            body: 'Duration: ${_fmtHMS(_elapsedSec)} • Tracking in background',
+          );
+        }
 
         if (_lastGpsPing != null &&
             DateTime.now().difference(_lastGpsPing!).inSeconds >= 15) {
@@ -1498,6 +1729,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
     _broadcastLive();
     await _saveTrips();
+
+    _speakVoice('Journey completed. Total distance $savedKm kilometers.');
+    await _updateTopStatusNotification(
+      title: 'Journey Tracker is Running',
+      body: 'Last trip saved ($savedKm km) • Ready for next ride',
+    );
   }
 
   Future<void> _deleteTrip(int id) async {
@@ -1528,6 +1765,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       setState(() {
         _trips.clear();
         _parkingSpots.clear();
+        _earnings.clear();
         if (!_isTracking) {
           _totalKm = 0.0;
           _elapsedSec = 0;
@@ -1537,6 +1775,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_dbKey);
       await prefs.remove(_parkingKey);
+      await prefs.remove(_earningsKey);
       await _deleteDeviceBackup();
     }
   }
@@ -1568,6 +1807,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
     if (_isTracking) km += _totalKm;
     return km;
+  }
+
+  double get _lifetimeTotalKm {
+    double km = 0.0;
+    for (final item in _trips) {
+      km += (item['distanceKm'] as num).toDouble();
+    }
+    if (_isTracking) km += _totalKm;
+    return km;
+  }
+
+  double get _todayCodCash {
+    final now = DateTime.now();
+    double cash = 0.0;
+    for (final e in _earnings) {
+      final d = DateTime.parse(e['dateISO']);
+      if (d.year == now.year && d.month == now.month && d.day == now.day) {
+        cash += (e['cod'] as num).toDouble();
+      }
+    }
+    return cash;
+  }
+
+  double get _todayOnlineEarning {
+    final now = DateTime.now();
+    double onl = 0.0;
+    for (final e in _earnings) {
+      final d = DateTime.parse(e['dateISO']);
+      if (d.year == now.year && d.month == now.month && d.day == now.day) {
+        onl += (e['online'] as num).toDouble();
+      }
+    }
+    return onl;
   }
 
   List<ChartBar> _buildChartData() {
@@ -1643,6 +1915,30 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final m = (sec % 3600) ~/ 60;
     final s = sec % 60;
     return '${h}h ${m}m ${s}s';
+  }
+
+  Widget _buildRiderAvatarWidget({double radius = 34}) {
+    final String b64 = (_profile['photoBase64'] ?? '').toString();
+    if (b64.isNotEmpty) {
+      try {
+        return CircleAvatar(
+          radius: radius,
+          backgroundImage: MemoryImage(base64Decode(b64)),
+        );
+      } catch (_) {}
+    }
+    // Compulsory Default Rider Avatar when no custom photo is uploaded
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: widget.accentColor.withOpacity(0.18),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(Icons.sports_motorsports_rounded,
+              size: radius * 1.15, color: widget.accentColor),
+        ],
+      ),
+    );
   }
 
   @override
@@ -1749,6 +2045,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         filtered.fold<int>(0, (p, e) => p + (e['durationSec'] as int)) +
             (_isTracking ? _elapsedSec : 0);
     final chartData = _buildChartData();
+
+    final double costPerKm =
+        (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+    final double todayFuelCost = _todayTotalKm * costPerKm;
+    final double todayCod = _todayCodCash;
+    final double todayOnline = _todayOnlineEarning;
+    final double netProfit = (todayCod + todayOnline) - todayFuelCost;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
@@ -1947,6 +2250,66 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+
+          // COD Cash & Rider Earnings Card (v2.0 Feature)
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.currency_rupee_rounded,
+                            color: Colors.green, size: 18),
+                        SizedBox(width: 4),
+                        Text('Today Cashbook & Profit',
+                            style: TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        minimumSize: const Size(0, 30),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: _showAddEarningDialog,
+                      icon: const Icon(Icons.add_rounded, size: 16),
+                      label: const Text('Add Earning',
+                          style: TextStyle(fontSize: 11.5)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    _sumBox(innerColor, '₹${todayCod.toStringAsFixed(0)}',
+                        'COD Cash'),
+                    const SizedBox(width: 6),
+                    _sumBox(innerColor, '₹${todayOnline.toStringAsFixed(0)}',
+                        'Online Pay'),
+                    const SizedBox(width: 6),
+                    _sumBox(innerColor, '₹${netProfit.toStringAsFixed(0)}',
+                        'Net Profit'),
+                  ],
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
 
           // Summary & Bar Chart Card
@@ -1999,8 +2362,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     _sumBox(innerColor, '${filtered.length}', t('trips')),
                   ],
                 ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      final rName = (_profile['name'] ?? 'Rider').toString();
+                      shareShiftReport(
+                          'Journey Tracker Report ($rName - ${_filter.toUpperCase()}):\nDistance: ${sumKm.toStringAsFixed(2)} km\nTime: ${_fmtHMSText(sumSec)}\nTrips: ${filtered.length}');
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 16),
+                    label: const Text('Share Shift Report',
+                        style: TextStyle(fontSize: 12)),
+                  ),
+                ),
                 if (_filter != 'daily' && chartData.isNotEmpty) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 8),
                   _buildBarChart(chartData, innerColor),
                 ],
               ],
@@ -2131,255 +2508,457 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  // Separate View Mode & Edit Mode for Rider Profile with Compulsory/Default Image
   Widget _buildProfileTab(Color cardColor, Color innerColor) {
     final String riderName = (_profile['name'] ?? '').toString();
+    final String phone = (_profile['phone'] ?? '').toString();
     final String vehicleType = (_profile['vehicleType'] ?? 'Bike').toString();
+    final String vehicleNo = (_profile['vehicleNo'] ?? '').toString();
     final String bloodGroup = (_profile['bloodGroup'] ?? 'O+').toString();
+    final String emergPhone = (_profile['emergencyPhone'] ?? '').toString();
     final double goalKm =
         (_profile['dailyGoalKm'] as num?)?.toDouble() ?? 50.0;
     final double costPerKm =
         (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+    final double serviceInterval =
+        (_profile['serviceIntervalKm'] as num?)?.toDouble() ?? 2000.0;
+    final double lastServiceKm =
+        (_profile['lastServiceKm'] as num?)?.toDouble() ?? 0.0;
 
     final double todayKm = _todayTotalKm;
     final double goalPct =
         goalKm > 0 ? (todayKm / goalKm).clamp(0.0, 1.0) : 0.0;
     final double estFuelCost = todayKm * costPerKm;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-      child: Column(
-        children: [
-          // Rider Header Card
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
-              ],
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: widget.accentColor.withOpacity(0.18),
-                      child: Icon(
-                        vehicleType == 'E-Cycle' || vehicleType == 'Cycle'
-                            ? Icons.pedal_bike_rounded
-                            : vehicleType == 'Car'
-                                ? Icons.directions_car_rounded
-                                : Icons.two_wheeler_rounded,
-                        size: 32,
-                        color: widget.accentColor,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            riderName.isEmpty
-                                ? 'Create Your Rider Profile'
-                                : riderName,
-                            style: const TextStyle(
-                                fontSize: 17, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '$vehicleType • Blood: $bloodGroup${(_profile['vehicleNo'] ?? '').toString().isNotEmpty ? ' • ${_profile['vehicleNo']}' : ''}',
-                            style: const TextStyle(
-                                fontSize: 12, color: Colors.grey),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                      color: innerColor,
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Column(
+    final double kmSinceService =
+        (_lifetimeTotalKm - lastServiceKm).clamp(0.0, 999999.0);
+    final double servicePct = serviceInterval > 0
+        ? (kmSinceService / serviceInterval).clamp(0.0, 1.0)
+        : 0.0;
+
+    // VIEW MODE (When saved and not editing)
+    if (!_isEditingProfile && riderName.isNotEmpty) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                ],
+              ),
+              child: Column(
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Today Goal: ${todayKm.toStringAsFixed(1)} / ${goalKm.toStringAsFixed(0)} km',
-                            style: const TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'Est. Fuel/Charge: ₹${estFuelCost.toStringAsFixed(1)}',
-                            style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                                color: widget.accentColor),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: LinearProgressIndicator(
-                          value: goalPct,
-                          minHeight: 8,
-                          backgroundColor: Colors.grey.withOpacity(0.25),
-                          color: widget.accentColor,
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border:
+                              Border.all(color: widget.accentColor, width: 2.5),
                         ),
+                        child: _buildRiderAvatarWidget(radius: 36),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(riderName,
+                                style: const TextStyle(
+                                    fontSize: 19, fontWeight: FontWeight.bold)),
+                            if (phone.isNotEmpty)
+                              Text(phone,
+                                  style: const TextStyle(
+                                      fontSize: 13, color: Colors.grey)),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  label: Text(
+                                      '$vehicleType${vehicleNo.isNotEmpty ? ' • $vehicleNo' : ''}',
+                                      style: const TextStyle(fontSize: 11)),
+                                ),
+                                Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  backgroundColor:
+                                      Colors.red.withOpacity(0.15),
+                                  label: Text('Blood: $bloodGroup',
+                                      style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.red,
+                                          fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton.filledTonal(
+                        tooltip: 'Edit Profile',
+                        onPressed: () {
+                          _syncProfileControllers();
+                          setState(() => _isEditingProfile = true);
+                        },
+                        icon: const Icon(Icons.edit_rounded, size: 20),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Editable Profile Form
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Rider & Vehicle Details',
-                    style:
-                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Full Name',
-                    prefixIcon: Icon(Icons.person_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _phoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Mobile Number',
-                    prefixIcon: Icon(Icons.phone_android_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text('Vehicle Type',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  children: ['Bike', 'E-Cycle', 'Cycle', 'Car'].map((v) {
-                    final selected = _profile['vehicleType'] == v;
-                    return ChoiceChip(
-                      label: Text(v),
-                      selected: selected,
-                      selectedColor: widget.accentColor.withOpacity(0.25),
-                      onSelected: (_) =>
-                          setState(() => _profile['vehicleType'] = v),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _vehicleNoCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Vehicle Number (Optional)',
-                    prefixIcon: Icon(Icons.confirmation_number_rounded),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                const Text('Blood Group (Used in SOS)',
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  children: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
-                      .map((bg) {
-                    final selected = _profile['bloodGroup'] == bg;
-                    return ChoiceChip(
-                      label: Text(bg, style: const TextStyle(fontSize: 12)),
-                      selected: selected,
-                      selectedColor: Colors.red.withOpacity(0.22),
-                      onSelected: (_) =>
-                          setState(() => _profile['bloodGroup'] = bg),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _emergencyCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'Emergency Contact Number (Family/Friend)',
-                    prefixIcon: Icon(Icons.emergency_rounded, color: Colors.red),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _goalKmCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Daily Goal (KM)',
-                          border: OutlineInputBorder(),
-                        ),
+                  if (emergPhone.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _costKmCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Fuel/Charge ₹/KM',
-                          border: OutlineInputBorder(),
-                        ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.emergency_rounded,
+                              color: Colors.red, size: 18),
+                          const SizedBox(width: 8),
+                          Text('SOS Contact: $emergPhone',
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.accentColor,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: innerColor,
+                        borderRadius: BorderRadius.circular(12)),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Daily Goal: ${todayKm.toStringAsFixed(1)} / ${goalKm.toStringAsFixed(0)} km',
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              'Fuel/Charge: ₹${estFuelCost.toStringAsFixed(1)}',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: widget.accentColor),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: LinearProgressIndicator(
+                            value: goalPct,
+                            minHeight: 8,
+                            backgroundColor: Colors.grey.withOpacity(0.25),
+                            color: widget.accentColor,
+                          ),
+                        ),
+                      ],
                     ),
-                    onPressed: _saveProfile,
-                    icon: const Icon(Icons.save_rounded),
-                    label: const Text('Save Rider Profile',
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // Vehicle Servicing & Odometer Card (v2.0 Feature)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.build_circle_rounded,
+                              color: Colors.orange, size: 20),
+                          SizedBox(width: 6),
+                          Text('Vehicle Service Tracker',
+                              style: TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      TextButton(
+                        onPressed: () async {
+                          setState(() {
+                            _profile['lastServiceKm'] = _lifetimeTotalKm;
+                          });
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString(
+                              _profileKey, jsonEncode(_profile));
+                          await _writeDeviceBackup();
+                        },
+                        child: const Text('Reset Service',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Ridden since last service: ${kmSinceService.toStringAsFixed(1)} / ${serviceInterval.toStringAsFixed(0)} km',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: servicePct,
+                      minHeight: 8,
+                      backgroundColor: Colors.grey.withOpacity(0.25),
+                      color: servicePct >= 0.9 ? Colors.red : Colors.orange,
+                    ),
+                  ),
+                  if (servicePct >= 0.9)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text(
+                        'Service Due Soon! Check engine oil, brakes & battery.',
                         style: TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.bold)),
+                            fontSize: 11.5,
+                            color: Colors.red,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // EDIT / CREATE PROFILE MODE
+    final bool hasPhoto =
+        (_profile['photoBase64'] ?? '').toString().isNotEmpty;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Edit Rider Profile',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                if (riderName.isNotEmpty)
+                  TextButton(
+                    onPressed: () => setState(() => _isEditingProfile = false),
+                    child: const Text('Cancel'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+
+            // Compulsory / Default Profile Photo Picker
+            Center(
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: widget.accentColor, width: 2.5),
+                    ),
+                    child: _buildRiderAvatarWidget(radius: 44),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    hasPhoto
+                        ? 'Custom Rider Photo Selected'
+                        : 'Default Rider Photo Active (Tap below to change)',
+                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => _pickRiderPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_rounded, size: 16),
+                        label: const Text('Gallery',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                      const SizedBox(width: 10),
+                      OutlinedButton.icon(
+                        onPressed: () => _pickRiderPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                        label: const Text('Camera',
+                            style: TextStyle(fontSize: 12)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Full Name *',
+                prefixIcon: Icon(Icons.person_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Mobile Number',
+                prefixIcon: Icon(Icons.phone_android_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Vehicle Type',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: ['Bike', 'E-Cycle', 'Cycle', 'Car'].map((v) {
+                final selected = _profile['vehicleType'] == v;
+                return ChoiceChip(
+                  label: Text(v),
+                  selected: selected,
+                  selectedColor: widget.accentColor.withOpacity(0.25),
+                  onSelected: (_) =>
+                      setState(() => _profile['vehicleType'] = v),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _vehicleNoCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Vehicle Number (Optional)',
+                prefixIcon: Icon(Icons.confirmation_number_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('Blood Group (Used in SOS)',
+                style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-']
+                  .map((bg) {
+                final selected = _profile['bloodGroup'] == bg;
+                return ChoiceChip(
+                  label: Text(bg, style: const TextStyle(fontSize: 12)),
+                  selected: selected,
+                  selectedColor: Colors.red.withOpacity(0.22),
+                  onSelected: (_) =>
+                      setState(() => _profile['bloodGroup'] = bg),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _emergencyCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Emergency Contact Number (Family/Friend)',
+                prefixIcon: Icon(Icons.emergency_rounded, color: Colors.red),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _goalKmCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Daily Goal (KM)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _costKmCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Fuel ₹/KM',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _serviceKmCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Service KM',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.accentColor,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _saveProfile,
+                icon: const Icon(Icons.save_rounded),
+                label: const Text('Save Rider Profile',
+                    style:
+                        TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2389,7 +2968,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       child: Column(
         children: [
-          // Appearance & Language Settings Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2402,16 +2980,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Appearance & Language',
+                const Text('Appearance, Voice & Language',
                     style:
                         TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.record_voice_over_rounded,
+                      color: widget.accentColor),
+                  title: const Text('Voice Milestone Alerts'),
+                  subtitle: const Text('Announces every 1 KM, Start & Finish'),
+                  trailing: Switch(
+                    value: _voiceAlertsEnabled,
+                    onChanged: (val) async {
+                      setState(() => _voiceAlertsEnabled = val);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setBool('voice_alerts', val);
+                      if (val) _speakVoice('Voice alerts enabled.');
+                    },
+                  ),
+                ),
+                const Divider(),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
                   leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
                       color: widget.accentColor),
                   title: const Text('Dark / Light Theme'),
-                  subtitle: Text(isDark ? 'Dark Mode Active' : 'Light Mode Active'),
+                  subtitle:
+                      Text(isDark ? 'Dark Mode Active' : 'Light Mode Active'),
                   trailing: Switch(
                     value: isDark,
                     onChanged: (_) =>
@@ -2421,7 +3017,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 const Divider(),
                 const SizedBox(height: 6),
                 const Text('Theme Accent Color',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -2452,8 +3049,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   leading: Icon(Icons.translate_rounded,
                       color: widget.accentColor),
                   title: const Text('App Language'),
-                  subtitle: Text(
-                      kTranslations[widget.lang]?['name'] ?? 'English'),
+                  subtitle:
+                      Text(kTranslations[widget.lang]?['name'] ?? 'English'),
                   trailing: DropdownButton<String>(
                     value: widget.lang,
                     underline: const SizedBox(),
@@ -2471,7 +3068,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 14),
 
-          // Data & Update Control Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2520,7 +3116,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 14),
 
-          // Developer & Support Card
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -2680,7 +3275,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 }
 
-// Clutter-Free Nearby Utility Finder Tab (ATM, Petrol, EV Charging, Medical, Pay & Use, Water)
+// 100% Free API-Keyless Nearby Utility Finder Tab
 class _NearbyTabView extends StatefulWidget {
   final Color accentColor;
   final bool isDark;
@@ -2825,7 +3420,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final req = await client
           .postUrl(Uri.parse('https://overpass-api.de/api/interpreter'));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/1.9');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.0');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close();
@@ -2847,12 +3442,10 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
 
           if (pLat != null && pLng != null) {
             final tags = (el['tags'] as TripData?) ?? {};
-            final rawName = (tags['name'] ??
-                    tags['brand'] ??
-                    tags['operator'] ??
-                    '')
-                .toString()
-                .trim();
+            final rawName =
+                (tags['name'] ?? tags['brand'] ?? tags['operator'] ?? '')
+                    .toString()
+                    .trim();
             final street = (tags['addr:street'] ?? tags['addr:suburb'] ?? '')
                 .toString()
                 .trim();
@@ -2900,8 +3493,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     final cat = _activeCat;
     final Color catColor = cat['color'] as Color;
     final IconData catIcon = cat['icon'] as IconData;
-    final cardColor =
-        widget.isDark ? const Color(0xFF1E293B) : Colors.white;
+    final cardColor = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
 
     final List<Marker> markers = [];
     if (_userLat != null && _userLng != null) {
@@ -2957,18 +3549,16 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       );
     }
 
-    // Clean, clutter-free Voyager map tiles by default so only selected category pins stand out
-    final String cleanTileUrl = widget.isDark
-        ? 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-        : 'https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png';
-    final String googleTileUrl =
+    // 100% Free API-Keyless Esri Street Map & Google Maps Tiles
+    const String esriCleanTileUrl =
+        'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+    const String googleTileUrl =
         'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}';
 
     final topList = _places.take(5).toList();
 
     return Column(
       children: [
-        // Horizontal Sub-Category Chips
         SizedBox(
           height: 48,
           child: ListView.separated(
@@ -3000,7 +3590,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           ),
         ),
 
-        // Focused Clean Map
         Expanded(
           flex: 5,
           child: Stack(
@@ -3027,8 +3616,9 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                       ),
                       children: [
                         TileLayer(
-                          urlTemplate:
-                              _useGoogleTiles ? googleTileUrl : cleanTileUrl,
+                          urlTemplate: _useGoogleTiles
+                              ? googleTileUrl
+                              : esriCleanTileUrl,
                           userAgentPackageName: 'com.rijude.journey_tracker',
                         ),
                         MarkerLayer(markers: markers),
@@ -3069,7 +3659,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                     const SizedBox(height: 8),
                     FloatingActionButton.small(
                       heroTag: 'mapStyleBtn',
-                      tooltip: 'Switch Clean / Google Map',
+                      tooltip: 'Switch Esri / Google Map',
                       backgroundColor: Colors.white,
                       foregroundColor: Colors.black87,
                       onPressed: () =>
@@ -3097,7 +3687,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           ),
         ),
 
-        // Nearest 4-5 Places List with Direct Directions
         Expanded(
           flex: 4,
           child: Container(
@@ -3277,7 +3866,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/1.9');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.0');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
