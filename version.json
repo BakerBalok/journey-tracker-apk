@@ -1,9 +1,9 @@
 {
-  "latest_version": "1.9",
+  "latest_version": "2.0",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Bottom Navigation Bar: Home, Nearby, Profile & Settings",
-    "Clutter-free Nearby Map (ATM, Petrol, EV Charging, Medical, Pay & Use, Water)",
-    "Rider Profile with Daily KM Goal, Fuel Cost & SOS Blood Group"
+    "100% Free Nearby Map (No API Key watermark)",
+    "Lightweight APK (~20 MB) + Top Running Notification & Voice Alerts",
+    "Rider Profile Photo (View/Edit mode), COD Cashbook & Service Tracker"
   ]
 }
