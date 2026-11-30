@@ -1,9 +1,9 @@
 {
-  "latest_version": "1.7",
+  "latest_version": "1.8",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "In-App Update Alert & Control",
-    "Direct Update without losing data",
-    "Improved Background GPS Accuracy"
+    "Location-based Emergency SOS contacts",
+    "Live KM & Clock Time progress during Route Preview",
+    "Auto-reset counters on Finish & updated UPI ID"
   ]
 }
