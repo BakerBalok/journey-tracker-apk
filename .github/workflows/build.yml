@@ -62,6 +62,8 @@ jobs:
           groovy = "android/app/build.gradle"
           if os.path.exists(kts):
             g = open(kts).read()
+            g = g.replace("sourceCompatibility = JavaVersion.VERSION_11", "isCoreLibraryDesugaringEnabled = true\n        sourceCompatibility = JavaVersion.VERSION_11")
+            g = g.replace("sourceCompatibility = JavaVersion.VERSION_17", "isCoreLibraryDesugaringEnabled = true\n        sourceCompatibility = JavaVersion.VERSION_17")
             sign_cfg = """    signingConfigs {
                   create("release") {
                       storeFile = file("release.jks")
@@ -73,9 +75,11 @@ jobs:
               buildTypes {"""
             g = g.replace("    buildTypes {", sign_cfg, 1)
             g = g.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+            g += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
             open(kts, "w").write(g)
           elif os.path.exists(groovy):
             g = open(groovy).read()
+            g = g.replace("sourceCompatibility JavaVersion.VERSION_1_8", "coreLibraryDesugaringEnabled true\n        sourceCompatibility JavaVersion.VERSION_1_8")
             sign_cfg = """    signingConfigs {
                   release {
                       storeFile file("release.jks")
@@ -87,11 +91,15 @@ jobs:
               buildTypes {"""
             g = g.replace("    buildTypes {", sign_cfg, 1)
             g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.release")
+            g += "\ndependencies {\n    coreLibraryDesugaring \"com.android.tools:desugar_jdk_libs:2.1.4\"\n}\n"
             open(groovy, "w").write(g)
           '
 
+          sudo apt-get update && sudo apt-get install -y imagemagick
+          if [ -f "developer.jpg" ]; then
+            convert developer.jpg -resize 300x300 -quality 80 developer.jpg
+          fi
           if [ -f "app_icon.png" ]; then
-            sudo apt-get update && sudo apt-get install -y imagemagick
             declare -A sizes=( ["mdpi"]="48x48" ["hdpi"]="72x72" ["xhdpi"]="96x96" ["xxhdpi"]="144x144" ["xxxhdpi"]="192x192" )
             for dir in "${!sizes[@]}"; do
               target_dir="android/app/src/main/res/mipmap-${dir}"
@@ -101,17 +109,19 @@ jobs:
             done
           fi
 
-      - name: Build Release APK
+      - name: Build Lightweight Split APKs
         run: |
           flutter pub get
-          flutter build apk --release
-          cp build/app/outputs/flutter-apk/app-release.apk Journey-Tracker.apk
+          flutter build apk --release --split-per-abi
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk Journey-Tracker.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Journey-Tracker-APK
-          path: Journey-Tracker.apk
+          path: |
+            Journey-Tracker.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
 
       - name: Publish to GitHub Releases
         uses: softprops/action-gh-release@v2
