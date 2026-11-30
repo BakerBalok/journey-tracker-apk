@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -12,6 +13,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
+
+const String kAppVersion = 'App Version 1.6';
+const String kUpiId = '9735587711riju@ybl';
+const String kBackupFilePath = '/storage/emulated/0/Download/journey_tracker_backup.json';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +39,16 @@ Future<void> openGoogleMapsRoute(double sLat, double sLng, double eLat, double e
 
 Future<void> openExternalLink(String url) async {
   final uri = Uri.parse(url);
+  try {
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {}
+}
+
+Future<void> openUpiDonate(String amount) async {
+  final cleanAmount = amount.trim();
+  final uri = Uri.parse(
+    'upi://pay?pa=$kUpiId&pn=Riju%20De&am=$cleanAmount&cu=INR&tn=Support%20Journey%20Tracker',
+  );
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -75,7 +90,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'ready': 'Keep GPS enabled and tap Start.',
     'tracking': 'Tracking active in background...',
     'saved': 'Trip saved successfully!',
-    'clear_confirm': 'Delete ALL saved trip history to free up space?',
+    'clear_confirm': 'Delete ALL saved trip history from app & device backup?',
     'cancel': 'Cancel',
     'confirm': 'Clear',
     'view_map': 'Tap to view route & preview',
@@ -108,7 +123,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'ready': 'GPS চালু রেখে শুরু করুন।',
     'tracking': 'ব্যাকগ্রাউন্ডে ট্র্যাকিং চলছে...',
     'saved': 'ট্রিপ সেভ হয়েছে!',
-    'clear_confirm': 'সব সেভ করা ডেটা কি মুছে ফেলতে চান?',
+    'clear_confirm': 'অ্যাপ ও ডিভাইস ব্যাকআপ থেকে সব ডেটা মুছে ফেলতে চান?',
     'cancel': 'বাতিল',
     'confirm': 'মুছুন',
     'view_map': 'ম্যাপ ও প্রিভিউ দেখতে ট্যাপ করুন',
@@ -141,7 +156,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'ready': 'GPS चालू रखें और शुरू करें।',
     'tracking': 'बैकग्राउंड में ट्रैकिंग चालू है...',
     'saved': 'ट्रिप सेव हो गई!',
-    'clear_confirm': 'क्या आप सभी ट्रिप डेटा हटाना चाहते हैं?',
+    'clear_confirm': 'क्या आप ऐप और डिवाइस बैकअप से सभी डेटा हटाना चाहते हैं?',
     'cancel': 'रद्द करें',
     'confirm': 'हटाएं',
     'view_map': 'मैप और प्रीव्यू देखने के लिए टैप करें',
@@ -393,8 +408,8 @@ const List<Color> kAccentColors = [
   Color(0xFFD97706),
 ];
 
-const Color kRouteLineColor = Color(0xFFE11D48); // Vibrant Red-Pink
-const Color kArrowColor = Color(0xFF2563EB); // Vibrant Blue
+const Color kRouteLineColor = Color(0xFFE11D48);
+const Color kArrowColor = Color(0xFF2563EB);
 
 class JourneyTrackerApp extends StatefulWidget {
   const JourneyTrackerApp({super.key});
@@ -516,6 +531,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   double? _lastLat;
   double? _lastLng;
   DateTime? _lastMoveTime;
+  DateTime? _lastGpsPing;
   bool _stopRecordedAtLast = false;
   List _routePoints = [];
   List _stops = [];
@@ -536,8 +552,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _loadTrips();
-    _loadParkingSpots();
+    _loadAllDataWithBackupRestore();
     _listenToGpsStatus();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAndResumeActiveSession();
@@ -555,6 +570,75 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  // Sync trips & parking to device Download folder so data survives uninstall
+  Future<void> _writeDeviceBackup() async {
+    try {
+      final file = File(kBackupFilePath);
+      final payload = jsonEncode({
+        'trips': _trips,
+        'parkings': _parkingSpots,
+      });
+      await file.writeAsString(payload);
+    } catch (_) {}
+  }
+
+  Future<void> _deleteDeviceBackup() async {
+    try {
+      final file = File(kBackupFilePath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadAllDataWithBackupRestore() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawTrips = prefs.getString(_dbKey);
+    final rawParks = prefs.getString(_parkingKey);
+
+    if (rawTrips != null) {
+      final List decoded = jsonDecode(rawTrips);
+      _trips = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    if (rawParks != null) {
+      final List decoded = jsonDecode(rawParks);
+      _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+
+    // If app was freshly reinstalled and local prefs are empty, restore from device backup
+    if (_trips.isEmpty && _parkingSpots.isEmpty) {
+      try {
+        final file = File(kBackupFilePath);
+        if (await file.exists()) {
+          final content = await file.readAsString();
+          final Map<String, dynamic> backup = jsonDecode(content);
+          if (backup['trips'] is List) {
+            _trips = (backup['trips'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
+            await prefs.setString(_dbKey, jsonEncode(_trips));
+          }
+          if (backup['parkings'] is List) {
+            _parkingSpots = (backup['parkings'] as List).map((e) => Map<String, dynamic>.from(e)).toList();
+            await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _saveTrips() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_dbKey, jsonEncode(_trips));
+    await _writeDeviceBackup();
+  }
+
+  Future<void> _saveParkingSpots() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
+    await _writeDeviceBackup();
+  }
+
   void _broadcastLive() {
     _liveNotifier.value = {
       'isTracking': _isTracking,
@@ -570,6 +654,9 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _checkGpsEnabledPrompt();
+      if (_isTracking) {
+        _pollBackgroundPositionFallback();
+      }
     }
   }
 
@@ -619,32 +706,73 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     _gpsDialogOpen = false;
   }
 
-  Future<void> _loadTrips() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_dbKey);
-    if (raw != null) {
-      final List decoded = jsonDecode(raw);
-      setState(() => _trips = decoded.map((e) => Map<String, dynamic>.from(e)).toList());
+  void _handleIncomingPosition(Position pos) {
+    if (!_isTracking) return;
+    if (pos.accuracy > 80) return;
+
+    final now = DateTime.now();
+    _lastGpsPing = now;
+
+    if (_lastLat != null && _lastLng != null) {
+      final distMeters = Geolocator.distanceBetween(
+        _lastLat!,
+        _lastLng!,
+        pos.latitude,
+        pos.longitude,
+      );
+
+      // Ignore impossible GPS teleportation (> 5 km in one ping)
+      if (distMeters > 5000) return;
+
+      // Count movement reliably even in background/bus when speed may report 0
+      if ((distMeters >= 8 && pos.speed >= 0.4) || distMeters >= 15) {
+        setState(() {
+          _totalKm += (distMeters / 1000.0);
+          _lastLat = pos.latitude;
+          _lastLng = pos.longitude;
+          _lastMoveTime = now;
+          _stopRecordedAtLast = false;
+          _routePoints.add([pos.latitude, pos.longitude]);
+          _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
+        });
+        _saveActiveSession();
+        _broadcastLive();
+      } else if (_lastMoveTime != null &&
+          !_stopRecordedAtLast &&
+          now.difference(_lastMoveTime!).inSeconds >= 75) {
+        _stops.add({
+          'lat': _lastLat,
+          'lng': _lastLng,
+          'time': DateFormat('hh:mm a').format(now),
+        });
+        _stopRecordedAtLast = true;
+        _saveActiveSession();
+        _broadcastLive();
+      }
+    } else {
+      setState(() {
+        _lastLat = pos.latitude;
+        _lastLng = pos.longitude;
+        _lastMoveTime = now;
+        _routePoints.add([pos.latitude, pos.longitude]);
+        _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
+      });
+      _saveActiveSession();
+      _broadcastLive();
     }
   }
 
-  Future<void> _saveTrips() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_dbKey, jsonEncode(_trips));
-  }
-
-  Future<void> _loadParkingSpots() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_parkingKey);
-    if (raw != null) {
-      final List decoded = jsonDecode(raw);
-      setState(() => _parkingSpots = decoded.map((e) => Map<String, dynamic>.from(e)).toList());
-    }
-  }
-
-  Future<void> _saveParkingSpots() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_parkingKey, jsonEncode(_parkingSpots));
+  Future<void> _pollBackgroundPositionFallback() async {
+    if (!_isTracking) return;
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+      _handleIncomingPosition(pos);
+    } catch (_) {}
   }
 
   Future<Position> _getAccurateParkingPosition() async {
@@ -657,9 +785,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       await Future.delayed(const Duration(milliseconds: 1200));
       try {
         final second = await Geolocator.getCurrentPosition(locationSettings: settings);
-        if (second.accuracy < best.accuracy) {
-          best = second;
-        }
+        if (second.accuracy < best.accuracy) best = second;
       } catch (_) {}
     }
     return best;
@@ -728,11 +854,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: Colors.indigo,
-            child: Icon(icon, color: Colors.white),
-          ),
+          CircleAvatar(radius: 22, backgroundColor: Colors.indigo, child: Icon(icon, color: Colors.white)),
           const SizedBox(height: 4),
           Text(lbl, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         ],
@@ -808,14 +930,95 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
   }
 
+  void _showDonateDialog() {
+    final TextEditingController amountCtrl = TextEditingController(text: '10');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.coffee_rounded, color: Colors.amber),
+            SizedBox(width: 8),
+            Text('Support Developer'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Enter any amount to support via UPI (PhonePe / GPay / Paytm):', style: TextStyle(fontSize: 13)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                prefixText: '₹ ',
+                labelText: 'Amount',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: ['10', '20', '50', '100'].map((amt) {
+                return ActionChip(
+                  label: Text('₹$amt'),
+                  onPressed: () => amountCtrl.text = amt,
+                );
+              }).toList(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+            onPressed: () {
+              final amt = amountCtrl.text.trim();
+              if (amt.isNotEmpty) {
+                Navigator.pop(ctx);
+                openUpiDonate(amt);
+              }
+            },
+            icon: const Icon(Icons.currency_rupee, size: 18),
+            label: const Text('Donate Now'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _roundSocialButton({required IconData icon, required Color color, required String label, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.14),
+              shape: BoxShape.circle,
+              border: Border.all(color: color, width: 1.8),
+            ),
+            child: Icon(icon, color: color, size: 26),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
   void _showDeveloperSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -841,35 +1044,58 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 10),
             const Text('Riju De', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const Text('App Developer • App Version 1.5', style: TextStyle(fontSize: 12, color: Colors.grey)),
-            const SizedBox(height: 14),
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFFE1306C)),
-              title: const Text('Instagram'),
-              subtitle: const Text('@_riju_de'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => openExternalLink('https://www.instagram.com/_riju_de/'),
+            const Text('App Developer • $kAppVersion', style: TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 20),
+
+            // Round Social Icons Row (All 4 clearly visible)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _roundSocialButton(
+                  icon: Icons.camera_alt_rounded,
+                  color: const Color(0xFFE1306C),
+                  label: 'Instagram',
+                  onTap: () => openExternalLink('https://www.instagram.com/_riju_de/'),
+                ),
+                _roundSocialButton(
+                  icon: Icons.facebook_rounded,
+                  color: const Color(0xFF1877F2),
+                  label: 'Facebook',
+                  onTap: () => openExternalLink('https://www.facebook.com/share/1EkPYfoepD/'),
+                ),
+                _roundSocialButton(
+                  icon: Icons.play_circle_fill_rounded,
+                  color: const Color(0xFFFF0000),
+                  label: 'YouTube',
+                  onTap: () => openExternalLink('https://www.youtube.com/@riju_de'),
+                ),
+                _roundSocialButton(
+                  icon: Icons.email_rounded,
+                  color: const Color(0xFFEA4335),
+                  label: 'Gmail',
+                  onTap: () => openExternalLink('mailto:rijude2002@gmail.com'),
+                ),
+              ],
             ),
-            ListTile(
-              leading: const Icon(Icons.facebook_rounded, color: Color(0xFF1877F2)),
-              title: const Text('Facebook'),
-              subtitle: const Text('Riju De'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => openExternalLink('https://www.facebook.com/share/1EkPYfoepD/'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFF0000)),
-              title: const Text('YouTube'),
-              subtitle: const Text('@riju_de'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => openExternalLink('https://www.youtube.com/@riju_de'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.email_rounded, color: Color(0xFFEA4335)),
-              title: const Text('Gmail'),
-              subtitle: const Text('rijude2002@gmail.com'),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => openExternalLink('mailto:rijude2002@gmail.com'),
+            const SizedBox(height: 22),
+
+            // Donate / Buy Me a Coffee UPI Button
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5F259F),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showDonateDialog();
+                },
+                icon: const Icon(Icons.coffee_rounded),
+                label: const Text('Buy Me a Coffee / Donate (UPI)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              ),
             ),
           ],
         ),
@@ -978,6 +1204,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     setState(() {
       _isTracking = true;
       _lastMoveTime = DateTime.now();
+      _lastGpsPing = DateTime.now();
       _stopRecordedAtLast = false;
       _statusMsg = isResume ? 'Resumed active journey...' : t('tracking');
     });
@@ -990,12 +1217,19 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       if (_startTime != null) {
         setState(() => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
         _broadcastLive();
+
+        // Fallback poll every 15s if GPS stream pauses in background
+        if (_lastGpsPing != null && DateTime.now().difference(_lastGpsPing!).inSeconds >= 15) {
+          _lastGpsPing = DateTime.now();
+          _pollBackgroundPositionFallback();
+        }
       }
     });
 
     final LocationSettings settings = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 8,
+      distanceFilter: 5,
+      forceLocationManager: false,
       intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
         notificationTitle: 'Journey Tracker Active',
@@ -1007,56 +1241,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     );
 
     await _posSub?.cancel();
-    _posSub = Geolocator.getPositionStream(locationSettings: settings).listen((Position pos) {
-      if (pos.accuracy > 65) return;
-
-      final now = DateTime.now();
-      if (_lastLat != null && _lastLng != null) {
-        final distMeters = Geolocator.distanceBetween(
-          _lastLat!,
-          _lastLng!,
-          pos.latitude,
-          pos.longitude,
-        );
-
-        if (distMeters > 1500) return;
-
-        if ((distMeters >= 10 && pos.speed >= 0.5) || distMeters >= 20) {
-          setState(() {
-            _totalKm += (distMeters / 1000.0);
-            _lastLat = pos.latitude;
-            _lastLng = pos.longitude;
-            _lastMoveTime = now;
-            _stopRecordedAtLast = false;
-            _routePoints.add([pos.latitude, pos.longitude]);
-            _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
-          });
-          _saveActiveSession();
-          _broadcastLive();
-        } else if (_lastMoveTime != null &&
-            !_stopRecordedAtLast &&
-            now.difference(_lastMoveTime!).inSeconds >= 75) {
-          _stops.add({
-            'lat': _lastLat,
-            'lng': _lastLng,
-            'time': DateFormat('hh:mm a').format(now),
-          });
-          _stopRecordedAtLast = true;
-          _saveActiveSession();
-          _broadcastLive();
-        }
-      } else {
-        setState(() {
-          _lastLat = pos.latitude;
-          _lastLng = pos.longitude;
-          _lastMoveTime = now;
-          _routePoints.add([pos.latitude, pos.longitude]);
-          _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
-        });
-        _saveActiveSession();
-        _broadcastLive();
-      }
-    });
+    _posSub = Geolocator.getPositionStream(locationSettings: settings).listen(_handleIncomingPosition);
   }
 
   Future<void> _finishJourney() async {
@@ -1112,13 +1297,17 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (ok == true) {
       setState(() {
         _trips.clear();
+        _parkingSpots.clear();
         if (!_isTracking) {
           _totalKm = 0.0;
           _elapsedSec = 0;
           _startTime = null;
         }
       });
-      await _saveTrips();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_dbKey);
+      await prefs.remove(_parkingKey);
+      await _deleteDeviceBackup();
     }
   }
 
@@ -1500,7 +1689,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                     children: [
                       Text(t('history'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
                       TextButton(
-                        onPressed: _trips.isEmpty ? null : _clearAllData,
+                        onPressed: _trips.isEmpty && _parkingSpots.isEmpty ? null : _clearAllData,
                         child: Text(t('clear_all'), style: const TextStyle(color: Colors.red, fontSize: 12)),
                       ),
                     ],
@@ -1576,7 +1765,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 18),
 
-            // Clickable Developer Profile Pill & App Version
+            // Clickable Developer Profile Pill & App Version 1.6
             GestureDetector(
               onTap: _showDeveloperSheet,
               child: Container(
@@ -1602,7 +1791,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 6),
-            const Text('App Version 1.5', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey)),
+            const Text(kAppVersion, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w500, color: Colors.grey)),
           ],
         ),
       ),
@@ -1756,7 +1945,6 @@ double _calcBearing(LatLng start, LatLng end) {
   return math.atan2(y, x);
 }
 
-// Live Map Preview Screen with Compass
 class LiveMapScreen extends StatefulWidget {
   final ValueNotifier<TripData> liveNotifier;
   final String title;
@@ -1918,7 +2106,6 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
   }
 }
 
-// Saved Route Map Screen with Moving Arrow Preview, Compass & 3-Option Navigate
 class RouteMapScreen extends StatefulWidget {
   final TripData trip;
   final String title;
