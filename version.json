@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.1",
+  "latest_version": "2.1.1",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Default Google Map + Street View Switch + Search in Map",
-    "Improved Nearest ATM / Petrol / Medical detection & Full Language Translation",
-    "Google Voice Selector, Custom KM Alert, Profile Photo Crop & Cashbook Page"
+    "Fast Parallel Nearby Search + Nearest Hospital & Actual Road Distance",
+    "Zero Stationary GPS Drift + Smart Lockable Journey Notification",
+    "Map Language Sync, 11 Vehicle Types & 10 Premium Theme Colors"
   ]
 }
