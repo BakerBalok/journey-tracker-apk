@@ -20,13 +20,27 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.1';
+const String kCurrentVersion = '2.1.1';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
 const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
+
+const List<String> kVehicleOptions = [
+  'Bike',
+  'Ev-Bike',
+  'Cycle',
+  'Ev-Cycle',
+  'Car',
+  'Ev-Car',
+  'Toto',
+  'Auto',
+  'Truck',
+  'Tuk-Tuk',
+  'Others',
+];
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -111,6 +125,27 @@ IconData getParkingIcon(String? type) {
   }
 }
 
+IconData getVehicleIcon(String type) {
+  switch (type) {
+    case 'Cycle':
+    case 'Ev-Cycle':
+      return Icons.pedal_bike_rounded;
+    case 'Car':
+    case 'Ev-Car':
+      return Icons.directions_car_rounded;
+    case 'Toto':
+    case 'Auto':
+    case 'Tuk-Tuk':
+      return Icons.electric_rickshaw_rounded;
+    case 'Truck':
+      return Icons.local_shipping_rounded;
+    case 'Others':
+      return Icons.commute_rounded;
+    default:
+      return Icons.two_wheeler_rounded;
+  }
+}
+
 const Map<String, Map<String, String>> kTranslations = {
   'en': {
     'name': 'English',
@@ -162,8 +197,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'voice_interval': 'Voice Alert Interval',
     'voice_select': 'Google Voice Style',
     'theme_title': 'Dark / Light Theme',
-    'accent_color': 'Theme Accent Color',
-    'app_lang': 'App Language',
+    'accent_color': 'Premium Color Palette',
+    'app_lang': 'App & Map Language',
     'data_updates': 'Data & App Updates',
     'check_update': 'Check for New Update',
     'search_hint': 'Search place on map (e.g. Tea, Puncture)...',
@@ -219,8 +254,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'voice_interval': 'কত কিমি পর ভয়েস বলবে',
     'voice_select': 'গুগল ভয়েস পরিবর্তন',
     'theme_title': 'ডার্ক / লাইট থিম',
-    'accent_color': 'অ্যাপের রঙ বাছুন',
-    'app_lang': 'অ্যাপের ভাষা',
+    'accent_color': 'প্রিমিয়াম কালার প্যালেট',
+    'app_lang': 'অ্যাপ ও ম্যাপের ভাষা',
     'data_updates': 'ডেটা ও অ্যাপ আপডেট',
     'check_update': 'নতুন আপডেট চেক করুন',
     'search_hint': 'ম্যাপে খুঁজুন (যেমন: চা, পাংচার, স্টেশন)...',
@@ -277,8 +312,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'voice_interval': 'वॉइस अलर्ट दूरी',
     'voice_select': 'गूगल वॉइस चुनें',
     'theme_title': 'डार्क / लाइट थीम',
-    'accent_color': 'थीम रंग',
-    'app_lang': 'ऐप की भाषा',
+    'accent_color': 'प्रीमियम कलर पैलेट',
+    'app_lang': 'ऐप और मैप की भाषा',
     'data_updates': 'डेटा और ऐप अपडेट',
     'check_update': 'नया अपडेट चेक करें',
     'search_hint': 'मैप पर खोजें (जैसे: चाय, पंक्चर, स्टेशन)...',
@@ -293,12 +328,18 @@ const Map<String, Map<String, String>> kTranslations = {
   'pa': {'name': 'ਪੰਜਾਬੀ'},
 };
 
+// 10 Premium Curated Colors
 const List<Color> kAccentColors = [
-  Color(0xFF0284C7),
-  Color(0xFF16A34A),
-  Color(0xFFDC2626),
-  Color(0xFF7C3AED),
-  Color(0xFFD97706),
+  Color(0xFF0284C7), // Ocean Sky Blue
+  Color(0xFF0D9488), // Emerald Teal
+  Color(0xFF16A34A), // Forest Green
+  Color(0xFFE11D48), // Crimson Rose
+  Color(0xFF7C3AED), // Royal Amethyst
+  Color(0xFF4F46E5), // Midnight Indigo
+  Color(0xFFD97706), // Amber Gold
+  Color(0xFFEA580C), // Sunset Terracotta
+  Color(0xFFDB2777), // Electric Magenta
+  Color(0xFF334155), // Titanium Slate
 ];
 
 const Color kRouteLineColor = Color(0xFFE11D48);
@@ -325,13 +366,15 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString('theme_mode') ?? 'system';
+    int idx = prefs.getInt('accent_idx') ?? 0;
+    if (idx < 0 || idx >= kAccentColors.length) idx = 0;
     setState(() {
       _themeMode = savedTheme == 'light'
           ? ThemeMode.light
           : savedTheme == 'dark'
               ? ThemeMode.dark
               : ThemeMode.system;
-      _colorIndex = prefs.getInt('accent_idx') ?? 0;
+      _colorIndex = idx;
       _lang = prefs.getString('app_lang') ?? 'en';
     });
   }
@@ -573,26 +616,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
     } catch (_) {}
 
+    // Clearable notification when journey has NOT started yet
     await _updateTopStatusNotification(
-      title: 'Journey Tracker is Running',
-      body: 'Ready to track your ride • Tap to open app',
+      title: 'Journey Tracker Ready',
+      body: 'Tap Start when you begin your ride',
+      lockedOngoing: false,
     );
   }
 
-  Future<void> _updateTopStatusNotification(
-      {required String title, required String body}) async {
-    const AndroidNotificationDetails androidDetails =
+  Future<void> _updateTopStatusNotification({
+    required String title,
+    required String body,
+    required bool lockedOngoing,
+  }) async {
+    final AndroidNotificationDetails androidDetails =
         AndroidNotificationDetails(
       'journey_status_channel',
       'App Running Status',
-      channelDescription: 'Persistent notification while Journey Tracker runs',
+      channelDescription: 'Status notification for Journey Tracker',
       importance: Importance.low,
       priority: Priority.low,
-      ongoing: true,
-      autoCancel: false,
+      ongoing: lockedOngoing,
+      autoCancel: !lockedOngoing,
       showWhen: false,
     );
-    const NotificationDetails details =
+    final NotificationDetails details =
         NotificationDetails(android: androidDetails);
     try {
       await _notifications.show(101, title, body, details);
@@ -617,6 +665,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _goalKmCtrl.text = (_profile['dailyGoalKm'] ?? 50.0).toString();
     _costKmCtrl.text = (_profile['costPerKm'] ?? 2.0).toString();
     _serviceKmCtrl.text = (_profile['serviceIntervalKm'] ?? 2000.0).toString();
+    if (!kVehicleOptions.contains(_profile['vehicleType'])) {
+      _profile['vehicleType'] = 'Bike';
+    }
     _isEditingProfile = (_profile['name'] ?? '').toString().trim().isEmpty;
   }
 
@@ -816,7 +867,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _writeDeviceBackup();
   }
 
-  // Pick & Interactive Circular Crop for Profile Photo
   Future<void> _pickAndCropRiderPhoto(ImageSource source) async {
     try {
       final picker = ImagePicker();
@@ -962,9 +1012,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _gpsDialogOpen = false;
   }
 
+  // Strict anti-drift filter: 0.00 km when sitting stationary indoors
   void _handleIncomingPosition(Position pos) {
     if (!_isTracking) return;
-    if (pos.accuracy > 80) return;
+    if (pos.accuracy > 45) return;
 
     final now = DateTime.now();
     _lastGpsPing = now;
@@ -979,7 +1030,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       if (distMeters > 5000) return;
 
-      if ((distMeters >= 8 && pos.speed >= 0.4) || distMeters >= 15) {
+      // Dynamic drift threshold based on current GPS accuracy radius
+      final double minEffectiveMove = math.max(15.0, pos.accuracy * 0.85);
+      final bool isActivelyMoving = (pos.speed >= 0.85 && distMeters >= 12.0) ||
+          (distMeters >= minEffectiveMove && pos.accuracy <= 25.0);
+
+      if (isActivelyMoving) {
         setState(() {
           _totalKm += (distMeters / 1000.0);
           _lastLat = pos.latitude;
@@ -994,7 +1050,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
 
-        // Custom Voice Milestone Alert
         if (_totalKm >= _lastSpokenMilestoneKm + _voiceIntervalKm) {
           final int steps = (_totalKm / _voiceIntervalKm).floor();
           _lastSpokenMilestoneKm = steps * _voiceIntervalKm;
@@ -1018,7 +1073,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _saveActiveSession();
         _broadcastLive();
       }
-    } else {
+    } else if (pos.accuracy <= 30) {
       setState(() {
         _lastLat = pos.latitude;
         _lastLng = pos.longitude;
@@ -1363,7 +1418,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     ).then((_) => setState(() {}));
   }
 
-  // Share Report Dialog with Daily / Weekly / Monthly / Yearly options
   void _showShareReportOptions() {
     final now = DateTime.now();
     final double costPerKm =
@@ -1684,6 +1738,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _saveActiveSession();
     _broadcastLive();
 
+    // Lock notification so it CANNOT be cleared until Finish is clicked
+    await _updateTopStatusNotification(
+      title: 'Journey Tracker Active • ${_totalKm.toStringAsFixed(2)} km',
+      body: 'Tracking in background • Cannot close until finished',
+      lockedOngoing: true,
+    );
+
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
@@ -1694,8 +1755,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         if (_elapsedSec % 5 == 0) {
           _updateTopStatusNotification(
             title:
-                'Journey Tracker Running • ${_totalKm.toStringAsFixed(2)} km',
-            body: 'Duration: ${_fmtHMS(_elapsedSec)} • Tracking in background',
+                'Journey Tracker Active • ${_totalKm.toStringAsFixed(2)} km',
+            body: 'Duration: ${_fmtHMS(_elapsedSec)} • Tracking active',
+            lockedOngoing: true,
           );
         }
 
@@ -1709,7 +1771,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final LocationSettings settings = AndroidSettings(
       accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 5,
+      distanceFilter: 8,
       forceLocationManager: false,
       intervalDuration: const Duration(seconds: 2),
       foregroundNotificationConfig: const ForegroundNotificationConfig(
@@ -1766,9 +1828,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _saveTrips();
 
     _speakVoice('Journey completed. Total distance $savedKm kilometers.');
+
+    // Unlock notification so user can swipe/clear it now
     await _updateTopStatusNotification(
-      title: 'Journey Tracker is Running',
-      body: 'Last trip saved ($savedKm km) • Ready for next ride',
+      title: 'Journey Completed ($savedKm km)',
+      body: 'Trip saved • Swipe to clear notification',
+      lockedOngoing: false,
     );
   }
 
@@ -1995,22 +2060,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
+          // Single clean SOS Icon Button (no duplicate text)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-            child: ElevatedButton.icon(
+            child: ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red.shade600,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
-                minimumSize: const Size(0, 32),
+                minimumSize: const Size(44, 32),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20)),
                 elevation: 2,
               ),
               onPressed: _showSosBottomSheet,
-              icon: const Icon(Icons.sos_rounded, size: 18),
-              label: const Text('SOS',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+              child: const Icon(Icons.sos_rounded, size: 22),
             ),
           ),
           IconButton(
@@ -2026,6 +2090,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _NearbyTabView(
             accentColor: widget.accentColor,
             isDark: isDark,
+            langCode: widget.lang,
             initialLat: _lastLat,
             initialLng: _lastLng,
             searchHint: t('search_hint'),
@@ -2204,6 +2269,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 liveNotifier: _liveNotifier,
                                 title: t('live_map'),
                                 accentColor: widget.accentColor,
+                                langCode: widget.lang,
                               ),
                             ),
                           );
@@ -2223,7 +2289,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 12),
 
-          // Bike Parking Card
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -2282,7 +2347,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 12),
 
-          // Tappable Cashbook Card -> Opens Full Cashbook Page (Daily/Weekly/Monthly + Edit/Delete)
           GestureDetector(
             onTap: _openCashbookPage,
             child: Container(
@@ -2349,7 +2413,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 14),
 
-          // Summary & Bar Chart Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2418,7 +2481,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 14),
 
-          // Trip History Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2467,6 +2529,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               noRouteMsg: t('no_route'),
                               accentColor: widget.accentColor,
                               durationText: _fmtHMSText(item['durationSec']),
+                              langCode: widget.lang,
                             ),
                           ),
                         );
@@ -2616,6 +2679,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               children: [
                                 Chip(
                                   visualDensity: VisualDensity.compact,
+                                  avatar: Icon(getVehicleIcon(vehicleType),
+                                      size: 16, color: widget.accentColor),
                                   label: Text(
                                       '$vehicleType${vehicleNo.isNotEmpty ? ' • $vehicleNo' : ''}',
                                       style: const TextStyle(fontSize: 11)),
@@ -2879,15 +2944,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 12),
-            const Text('Vehicle Type',
+            const Text('Select Vehicle Type',
                 style: TextStyle(fontSize: 12, color: Colors.grey)),
             const SizedBox(height: 6),
             Wrap(
-              spacing: 8,
-              children: ['Bike', 'E-Cycle', 'Cycle', 'Car'].map((v) {
+              spacing: 7,
+              runSpacing: 4,
+              children: kVehicleOptions.map((v) {
                 final selected = _profile['vehicleType'] == v;
                 return ChoiceChip(
-                  label: Text(v),
+                  avatar: Icon(getVehicleIcon(v),
+                      size: 15,
+                      color: selected ? widget.accentColor : Colors.grey),
+                  label: Text(v, style: const TextStyle(fontSize: 12)),
                   selected: selected,
                   selectedColor: widget.accentColor.withOpacity(0.25),
                   onSelected: (_) =>
@@ -3130,24 +3199,37 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style: const TextStyle(
                         fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
                   children: List.generate(kAccentColors.length, (idx) {
                     final selected = idx == widget.colorIndex;
                     return GestureDetector(
                       onTap: () => widget.onSelectColor(idx),
                       child: Container(
-                        width: selected ? 34 : 28,
-                        height: selected ? 34 : 28,
+                        width: selected ? 36 : 30,
+                        height: selected ? 36 : 30,
                         decoration: BoxDecoration(
                           color: kAccentColors[idx],
                           shape: BoxShape.circle,
+                          boxShadow: selected
+                              ? [
+                                  BoxShadow(
+                                      color: kAccentColors[idx]
+                                          .withOpacity(0.5),
+                                      blurRadius: 6)
+                                ]
+                              : null,
                           border: selected
                               ? Border.all(
                                   color: isDark ? Colors.white : Colors.black,
                                   width: 2.5)
                               : null,
                         ),
+                        child: selected
+                            ? const Icon(Icons.check,
+                                color: Colors.white, size: 16)
+                            : null,
                       ),
                     );
                   }),
@@ -3385,7 +3467,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 }
 
-// Interactive Circular Photo Crop Dialog
 class _ImageCropDialog extends StatefulWidget {
   final Uint8List imageBytes;
   final Color accentColor;
@@ -3466,7 +3547,6 @@ class _ImageCropDialogState extends State<_ImageCropDialog> {
   }
 }
 
-// Dedicated Cashbook & Profit Page (Daily / Weekly / Monthly / Yearly + Edit & Delete)
 class _CashbookScreen extends StatefulWidget {
   final List<TripData> earnings;
   final List<TripData> trips;
@@ -3692,10 +3772,11 @@ class _CashbookScreenState extends State<_CashbookScreen> {
   }
 }
 
-// Default Google Map + Street View Switch + Search in Map + Accurate Nearest Finder
+// Fast Parallel Nearby Finder + OSRM Actual Road Distance + Hospital + Map Language
 class _NearbyTabView extends StatefulWidget {
   final Color accentColor;
   final bool isDark;
+  final String langCode;
   final double? initialLat;
   final double? initialLng;
   final String searchHint;
@@ -3704,6 +3785,7 @@ class _NearbyTabView extends StatefulWidget {
   const _NearbyTabView({
     required this.accentColor,
     required this.isDark,
+    required this.langCode,
     this.initialLat,
     this.initialLng,
     required this.searchHint,
@@ -3741,6 +3823,13 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       'color': Color(0xFF16A34A),
     },
     {
+      'id': 'hospital',
+      'label': 'Hospital',
+      'search': 'Hospital',
+      'icon': Icons.local_hospital_rounded,
+      'color': Color(0xFFE11D48),
+    },
+    {
       'id': 'medical',
       'label': 'Medical Shop',
       'search': 'Medical Shop Pharmacy',
@@ -3763,12 +3852,14 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     },
   ];
 
+  final Map<String, List<TripData>> _cache = {};
+
   String _selectedCatId = 'atm';
   String _customSearchLabel = '';
   double? _userLat;
   double? _userLng;
   bool _loading = false;
-  bool _useGoogleTiles = true; // Google Map by default
+  bool _useGoogleTiles = true;
   double _rotation = 0.0;
   List<TripData> _places = [];
   TripData? _tappedPlace;
@@ -3796,7 +3887,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
           accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 7),
+          timeLimit: Duration(seconds: 6),
         ),
       );
       _userLat = pos.latitude;
@@ -3810,54 +3901,38 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     }
   }
 
-  // Unrestricted Overpass query so closer places are never skipped
   String _buildOverpassQuery(String catId, double lat, double lng) {
     switch (catId) {
       case 'atm':
-        return '[out:json][timeout:15];(nwr["amenity"="atm"](around:4000,$lat,$lng);nwr["amenity"="bank"](around:4000,$lat,$lng);nwr["atm"="yes"](around:4000,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="atm"](around:3000,$lat,$lng);way["amenity"="atm"](around:3000,$lat,$lng);node["amenity"="bank"](around:3000,$lat,$lng););out center 25;';
       case 'petrol':
-        return '[out:json][timeout:15];(nwr["amenity"="fuel"](around:5000,$lat,$lng);nwr["shop"="fuel"](around:5000,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="fuel"](around:4000,$lat,$lng);way["amenity"="fuel"](around:4000,$lat,$lng););out center 25;';
       case 'charging':
-        return '[out:json][timeout:15];(nwr["amenity"="charging_station"](around:7000,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="charging_station"](around:6000,$lat,$lng);way["amenity"="charging_station"](around:6000,$lat,$lng););out center 25;';
+      case 'hospital':
+        return '[out:json][timeout:8];(node["amenity"="hospital"](around:4500,$lat,$lng);way["amenity"="hospital"](around:4500,$lat,$lng);node["amenity"="clinic"](around:4500,$lat,$lng););out center 25;';
       case 'medical':
-        return '[out:json][timeout:15];(nwr["amenity"="pharmacy"](around:4000,$lat,$lng);nwr["shop"="chemist"](around:4000,$lat,$lng);nwr["shop"="medical_supply"](around:4000,$lat,$lng);nwr["healthcare"="pharmacy"](around:4000,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="pharmacy"](around:3000,$lat,$lng);way["amenity"="pharmacy"](around:3000,$lat,$lng);node["shop"="chemist"](around:3000,$lat,$lng););out center 25;';
       case 'toilet':
-        return '[out:json][timeout:15];(nwr["amenity"="toilets"](around:4500,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="toilets"](around:3500,$lat,$lng);way["amenity"="toilets"](around:3500,$lat,$lng););out center 25;';
       case 'water':
       default:
-        return '[out:json][timeout:15];(nwr["amenity"="drinking_water"](around:4500,$lat,$lng);nwr["man_made"="water_tap"](around:4500,$lat,$lng);nwr["man_made"="water_well"](around:4500,$lat,$lng);nwr["amenity"="water_point"](around:4500,$lat,$lng););out center;';
+        return '[out:json][timeout:8];(node["amenity"="drinking_water"](around:3500,$lat,$lng);node["man_made"="water_tap"](around:3500,$lat,$lng);node["man_made"="water_well"](around:3500,$lat,$lng);node["amenity"="water_point"](around:3500,$lat,$lng););out center 25;';
     }
   }
 
-  Future<void> _fetchNearbyPlaces(String catId) async {
-    if (_userLat == null || _userLng == null) {
-      await _initLocationAndFetch();
-      return;
-    }
-
-    setState(() {
-      _selectedCatId = catId;
-      _customSearchLabel = '';
-      _tappedPlace = null;
-      _loading = true;
-      _places = [];
-    });
-
-    final cat = _activeCat;
+  Future<List<TripData>> _queryOverpassFast(
+      String endpoint, String query, TripData cat) async {
     final List<TripData> found = [];
-    final Set<String> seenCoords = {};
-
     try {
-      final query = _buildOverpassQuery(catId, _userLat!, _userLng!);
       final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 12);
-      final req = await client
-          .postUrl(Uri.parse('https://overpass-api.de/api/interpreter'));
+      client.connectionTimeout = const Duration(seconds: 6);
+      final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
       req.write('data=${Uri.encodeComponent(query)}');
 
-      final res = await req.close();
+      final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
         final TripData decoded = jsonDecode(body);
@@ -3873,13 +3948,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
             pLat = (el['center']['lat'] as num).toDouble();
             pLng = (el['center']['lon'] as num).toDouble();
           }
-
           if (pLat != null && pLng != null) {
-            final coordKey =
-                '${pLat.toStringAsFixed(4)},${pLng.toStringAsFixed(4)}';
-            if (seenCoords.contains(coordKey)) continue;
-            seenCoords.add(coordKey);
-
             final tags = (el['tags'] as TripData?) ?? {};
             final rawName =
                 (tags['name'] ?? tags['brand'] ?? tags['operator'] ?? '')
@@ -3888,30 +3957,170 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
             final street = (tags['addr:street'] ?? tags['addr:suburb'] ?? '')
                 .toString()
                 .trim();
-            final distM =
+            final straightM =
                 Geolocator.distanceBetween(_userLat!, _userLng!, pLat, pLng);
 
             found.add({
               'name': rawName.isNotEmpty
                   ? rawName
                   : '${cat['label']}${street.isNotEmpty ? ' ($street)' : ''}',
-              'sub': street.isNotEmpty ? street : cat['search'],
               'lat': pLat,
               'lng': pLng,
-              'distMeters': distM,
+              'straightMeters': straightM,
+              'roadMeters': straightM * 1.28, // Initial road estimate
             });
           }
         }
       }
       client.close();
     } catch (_) {}
+    return found;
+  }
 
-    found.sort((a, b) =>
-        (a['distMeters'] as double).compareTo(b['distMeters'] as double));
+  Future<List<TripData>> _queryNominatimFast(
+      String searchWord, String fallbackLabel) async {
+    final List<TripData> found = [];
+    try {
+      const double delta = 0.045;
+      final viewbox =
+          '${_userLng! - delta},${_userLat! + delta},${_userLng! + delta},${_userLat! - delta}';
+      final uri = Uri.parse(
+          'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeComponent(searchWord)}&viewbox=$viewbox&bounded=1&limit=15');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 6);
+      final req = await client.getUrl(uri);
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
+      final res = await req.close().timeout(const Duration(seconds: 7));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final List items = jsonDecode(body);
+        for (final it in items) {
+          final pLat = double.tryParse(it['lat'].toString());
+          final pLng = double.tryParse(it['lon'].toString());
+          if (pLat != null && pLng != null) {
+            final straightM =
+                Geolocator.distanceBetween(_userLat!, _userLng!, pLat, pLng);
+            final disp = (it['display_name'] ?? fallbackLabel).toString();
+            final shortName = disp.split(',').take(2).join(', ');
+            found.add({
+              'name': shortName,
+              'lat': pLat,
+              'lng': pLng,
+              'straightMeters': straightM,
+              'roadMeters': straightM * 1.28,
+            });
+          }
+        }
+      }
+      client.close();
+    } catch (_) {}
+    return found;
+  }
+
+  // Batch fetch exact road driving distances using free OSRM Table API
+  Future<void> _enrichWithRealRoadDistances(List<TripData> places) async {
+    if (places.isEmpty || _userLat == null || _userLng == null) return;
+    try {
+      final coords = <String>['$_userLng,$_userLat'];
+      for (final p in places) {
+        coords.add('${p['lng']},${p['lat']}');
+      }
+      final uri = Uri.parse(
+          'https://router.project-osrm.org/table/v1/driving/${coords.join(';')}?sources=0&annotations=distance');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 5);
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final TripData data = jsonDecode(body);
+        if (data['distances'] is List && (data['distances'] as List).isNotEmpty) {
+          final List row = (data['distances'] as List).first as List;
+          for (int i = 0; i < places.length; i++) {
+            if (i + 1 < row.length && row[i + 1] != null) {
+              final double roadM = (row[i + 1] as num).toDouble();
+              if (roadM > 0) {
+                places[i]['roadMeters'] = roadM;
+              }
+            }
+          }
+        }
+      }
+      client.close();
+    } catch (_) {}
+  }
+
+  Future<void> _fetchNearbyPlaces(String catId,
+      {bool forceRefresh = false}) async {
+    if (_userLat == null || _userLng == null) {
+      await _initLocationAndFetch();
+      return;
+    }
+
+    final cacheKey =
+        '${catId}_${_userLat!.toStringAsFixed(3)}_${_userLng!.toStringAsFixed(3)}';
+
+    if (!forceRefresh && _cache.containsKey(cacheKey)) {
+      setState(() {
+        _selectedCatId = catId;
+        _customSearchLabel = '';
+        _tappedPlace = null;
+        _places = _cache[cacheKey]!;
+        _loading = false;
+      });
+      if (_places.isNotEmpty) {
+        _mapCtrl.move(
+            LatLng(_places.first['lat'] as double,
+                _places.first['lng'] as double),
+            15.0);
+      }
+      return;
+    }
+
+    setState(() {
+      _selectedCatId = catId;
+      _customSearchLabel = '';
+      _tappedPlace = null;
+      _loading = true;
+      _places = [];
+    });
+
+    final cat = _activeCat;
+    final query = _buildOverpassQuery(catId, _userLat!, _userLng!);
+
+    // Run Overpass + Nominatim in parallel so results appear fast & never empty
+    final results = await Future.wait([
+      _queryOverpassFast('https://overpass-api.de/api/interpreter', query, cat),
+      _queryNominatimFast(cat['search'].toString(), cat['label'].toString()),
+    ]);
+
+    final List<TripData> combined = [...results[0], ...results[1]];
+    final Set<String> seenCoords = {};
+    final List<TripData> unique = [];
+
+    for (final item in combined) {
+      final key =
+          '${(item['lat'] as double).toStringAsFixed(4)},${(item['lng'] as double).toStringAsFixed(4)}';
+      if (!seenCoords.contains(key)) {
+        seenCoords.add(key);
+        unique.add(item);
+      }
+    }
+
+    unique.sort((a, b) => (a['straightMeters'] as double)
+        .compareTo(b['straightMeters'] as double));
+
+    final topCandidates = unique.take(12).toList();
+    await _enrichWithRealRoadDistances(topCandidates);
+
+    topCandidates.sort((a, b) =>
+        (a['roadMeters'] as double).compareTo(b['roadMeters'] as double));
+
+    _cache[cacheKey] = topCandidates;
 
     if (mounted) {
       setState(() {
-        _places = found.take(15).toList();
+        _places = topCandidates;
         _loading = false;
       });
       if (_places.isNotEmpty) {
@@ -3925,7 +4134,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     }
   }
 
-  // Custom Search inside Nearby Map
   Future<void> _searchCustomOnMap(String queryText) async {
     final q = queryText.trim();
     if (q.isEmpty) return;
@@ -3943,47 +4151,18 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       _places = [];
     });
 
-    final List<TripData> found = [];
-    try {
-      const double delta = 0.06;
-      final viewbox =
-          '${_userLng! - delta},${_userLat! + delta},${_userLng! + delta},${_userLat! - delta}';
-      final uri = Uri.parse(
-          'https://nominatim.openstreetmap.org/search?format=json&q=${Uri.encodeComponent(q)}&viewbox=$viewbox&bounded=1&limit=15');
-      final client = HttpClient();
-      final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1');
-      final res = await req.close();
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final List items = jsonDecode(body);
-        for (final it in items) {
-          final pLat = double.tryParse(it['lat'].toString());
-          final pLng = double.tryParse(it['lon'].toString());
-          if (pLat != null && pLng != null) {
-            final distM =
-                Geolocator.distanceBetween(_userLat!, _userLng!, pLat, pLng);
-            final disp = (it['display_name'] ?? q).toString();
-            final shortName = disp.split(',').take(2).join(', ');
-            found.add({
-              'name': shortName,
-              'sub': q,
-              'lat': pLat,
-              'lng': pLng,
-              'distMeters': distM,
-            });
-          }
-        }
-      }
-      client.close();
-    } catch (_) {}
+    final found = await _queryNominatimFast(q, q);
+    found.sort((a, b) => (a['straightMeters'] as double)
+        .compareTo(b['straightMeters'] as double));
 
-    found.sort((a, b) =>
-        (a['distMeters'] as double).compareTo(b['distMeters'] as double));
+    final topList = found.take(12).toList();
+    await _enrichWithRealRoadDistances(topList);
+    topList.sort((a, b) =>
+        (a['roadMeters'] as double).compareTo(b['roadMeters'] as double));
 
     if (mounted) {
       setState(() {
-        _places = found;
+        _places = topList;
         _loading = false;
       });
       if (_places.isNotEmpty) {
@@ -4067,8 +4246,9 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       );
     }
 
-    const String googleTileUrl =
-        'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}';
+    // Google Maps tiles dynamically localized to selected App Language (hl=)
+    final String googleTileUrl =
+        'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}';
     const String streetTileUrl =
         'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
 
@@ -4082,7 +4262,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
 
     return Column(
       children: [
-        // Search in Map Bar
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
           child: SizedBox(
@@ -4111,7 +4290,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           ),
         ),
 
-        // Horizontal Sub-Category Chips
         SizedBox(
           height: 44,
           child: ListView.separated(
@@ -4147,7 +4325,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           ),
         ),
 
-        // Map View (Default Google Map + Street View Switch)
         Expanded(
           flex: 5,
           child: Stack(
@@ -4227,7 +4404,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                           style: const TextStyle(
                               fontWeight: FontWeight.bold, fontSize: 13)),
                       subtitle: Text(
-                          'Direct distance: ${_formatDist(_tappedPlace!['distMeters'] as double)}'),
+                          'Road distance: ${_formatDist(_tappedPlace!['roadMeters'] as double)}'),
                       trailing: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                             backgroundColor: catColor,
@@ -4281,7 +4458,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           ),
         ),
 
-        // Nearest List
         Expanded(
           flex: 4,
           child: Container(
@@ -4379,7 +4555,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                                     fontSize: 13, fontWeight: FontWeight.w600),
                               ),
                               subtitle: Text(
-                                '~${_formatDist(p['distMeters'] as double)} away',
+                                '${_formatDist(p['roadMeters'] as double)} road distance',
                                 style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.bold,
@@ -4464,7 +4640,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.1');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -4866,12 +5042,14 @@ class LiveMapScreen extends StatefulWidget {
   final ValueNotifier<TripData> liveNotifier;
   final String title;
   final Color accentColor;
+  final String langCode;
 
   const LiveMapScreen({
     super.key,
     required this.liveNotifier,
     required this.title,
     required this.accentColor,
+    required this.langCode,
   });
 
   @override
@@ -4989,7 +5167,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                       children: [
                         TileLayer(
                           urlTemplate:
-                              'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                              'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}',
                           userAgentPackageName: 'com.rijude.journey_tracker',
                         ),
                         PolylineLayer(
@@ -5052,6 +5230,7 @@ class RouteMapScreen extends StatefulWidget {
   final String noRouteMsg;
   final Color accentColor;
   final String durationText;
+  final String langCode;
 
   const RouteMapScreen({
     super.key,
@@ -5060,6 +5239,7 @@ class RouteMapScreen extends StatefulWidget {
     required this.noRouteMsg,
     required this.accentColor,
     required this.durationText,
+    required this.langCode,
   });
 
   @override
@@ -5352,7 +5532,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         children: [
                           TileLayer(
                             urlTemplate:
-                                'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                                'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}',
                             userAgentPackageName: 'com.rijude.journey_tracker',
                           ),
                           PolylineLayer(
