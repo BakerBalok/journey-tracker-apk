@@ -22,7 +22,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.3.0';
+const String kCurrentVersion = '2.1.3';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -528,17 +528,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   String _selectedVoiceName = '';
   List<TripData> _availableVoices = [];
 
-  // Speedometer & Over-speed state
   double _currentSpeedKmh = 0.0;
   double _maxSpeedKmh = 0.0;
   DateTime? _lastOverspeedAlert;
 
-  // Weather & Rain Alert state
   String _weatherText = '';
   int _rainProbPct = 0;
-  bool _weatherLoading = false;
 
-  // Home / Room Road Distance state
   double? _awayFromHomeRoadKm;
   DateTime? _lastHomeDistCalc;
 
@@ -705,7 +701,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Free Live Weather & Rain Alert (Open-Meteo API - No API key needed)
   Future<void> _refreshWeatherAndHomeDistance() async {
     double? lat = _lastLat;
     double? lng = _lastLng;
@@ -725,8 +720,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
     if (lat == null || lng == null) return;
 
-    if (mounted) setState(() => _weatherLoading = true);
-
     try {
       final uri = Uri.parse(
           'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1');
@@ -738,7 +731,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final body = await res.transform(utf8.decoder).join();
         final TripData data = jsonDecode(body);
         final current = (data['current'] as TripData?) ?? {};
-        final double temp = (current['temperature_2m'] as num?)?.toDouble() ?? 0.0;
+        final double temp =
+            (current['temperature_2m'] as num?)?.toDouble() ?? 0.0;
         final int wCode = (current['weather_code'] as num?)?.toInt() ?? 0;
 
         int maxRainNextHours = 0;
@@ -763,8 +757,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       client.close();
     } catch (_) {}
 
-    if (mounted) setState(() => _weatherLoading = false);
-
     if (_hasSavedHome) {
       await _updateShortestRoadDistanceToHome(lat, lng);
     }
@@ -781,7 +773,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return 'Fair Weather';
   }
 
-  // Shortest Road Distance from Current Location to Saved Home/Room (via OSRM)
   Future<void> _updateShortestRoadDistanceToHome(
       double curLat, double curLng) async {
     if (!_hasSavedHome) return;
@@ -853,7 +844,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not lock GPS for Home location.')),
+          const SnackBar(
+              content: Text('Could not lock GPS for Home location.')),
         );
       }
     } finally {
@@ -1277,7 +1269,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _showOrUpdateFloatingBubble();
       }
     } else if (state == AppLifecycleState.resumed) {
-      // Hide bubble while inside app and re-enable it so next minimize shows it again
       _hideFloatingBubble();
       _resetBubbleDismissState();
       _checkGpsEnabledPrompt();
@@ -1342,7 +1333,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final now = DateTime.now();
     _lastGpsPing = now;
 
-    // Live Speedometer & Over-speed Voice Alert
     final double speedKmh = pos.speed > 0.5 ? (pos.speed * 3.6) : 0.0;
     if (speedKmh != _currentSpeedKmh || speedKmh > _maxSpeedKmh) {
       setState(() {
@@ -2548,7 +2538,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
-          // Live Weather + Rain Alert & Away From Home Tracker Banner
           if (_weatherText.isNotEmpty || _hasSavedHome)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -2619,7 +2608,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         Expanded(
                           child: Row(
                             children: [
-                              Icon(Icons.home_pin_rounded,
+                              Icon(Icons.home_rounded,
                                   color: widget.accentColor, size: 20),
                               const SizedBox(width: 8),
                               Expanded(
@@ -2676,7 +2665,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ),
             ),
 
-          // Live Tracking + Speedometer Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2744,7 +2732,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 8),
 
-                // Live Speedometer HUD (Current / Max / Avg Speed)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
@@ -2783,7 +2770,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const SizedBox(height: 12),
 
-                // Clean Single-Line Start/Finish Button + Live Map + Share Live
                 Row(
                   children: [
                     Expanded(
@@ -3343,7 +3329,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.home_pin_rounded,
+                          const Icon(Icons.home_rounded,
                               color: Colors.teal, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
@@ -3608,7 +3594,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
 
-            // Home / Room Location Setter
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -4752,7 +4737,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -4812,7 +4797,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -5461,7 +5446,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
