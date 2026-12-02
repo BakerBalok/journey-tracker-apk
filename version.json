@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.1.1",
+  "latest_version": "2.1.2",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Fast Parallel Nearby Search + Nearest Hospital & Actual Road Distance",
-    "Zero Stationary GPS Drift + Smart Lockable Journey Notification",
-    "Map Language Sync, 11 Vehicle Types & 10 Premium Theme Colors"
+    "Live Location Sharing + Zomato-Style Floating Mini Bubble",
+    "Google Maps Compass Heading Rotation & Auto Mileage/Charging Calculator",
+    "11 Vehicle Options, Nearest Hospital & 10 Premium Theme Colors"
   ]
 }
