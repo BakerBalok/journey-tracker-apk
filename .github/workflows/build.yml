@@ -34,13 +34,13 @@ jobs:
             git push
           fi
 
-      - name: Generate Android Project, Permissions, Logo & Signing
+      - name: Generate Android Project, Permissions, Bubble Overlay & Signing
         run: |
           flutter create --org com.rijude --project-name journey_tracker .
           cp release.jks android/app/release.jks
 
           python3 -c '
-          import os
+          import os, glob
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
           perms = """
@@ -54,9 +54,173 @@ jobs:
             <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
             <uses-permission android:name="android.permission.WAKE_LOCK" />
             <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+            <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
           """
           s = s.replace("<application", perms + "\n    <application", 1)
           open(p, "w").write(s)
+
+          # Inject Native Zomato-Style Draggable Floating Bubble into MainActivity.kt
+          kt_files = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
+          if kt_files:
+            kt_code = """package com.rijude.journey_tracker
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.TextView
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private val CHANNEL = "com.rijude.journey_tracker/bubble"
+    private var windowManager: WindowManager? = null
+    private var bubbleView: TextView? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasOverlayPermission" -> {
+                    val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        Settings.canDrawOverlays(this)
+                    } else true
+                    result.success(allowed)
+                }
+                "requestOverlayPermission" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+                        val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                    }
+                    result.success(true)
+                }
+                "showBubble" -> {
+                    val text = call.argument<String>("text") ?: "0.0 km"
+                    val colorHex = call.argument<String>("color") ?: "#0284C7"
+                    showOrUpdateBubble(text, colorHex)
+                    result.success(true)
+                }
+                "hideBubble" -> {
+                    removeBubble()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun showOrUpdateBubble(text: String, colorHex: String) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) return
+        runOnUiThread {
+            if (bubbleView != null) {
+                bubbleView?.text = text
+                return@runOnUiThread
+            }
+            windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val tv = TextView(this).apply {
+                this.text = text
+                setTextColor(Color.WHITE)
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                val sizePx = (66 * resources.displayMetrics.density).toInt()
+                width = sizePx
+                height = sizePx
+                val bg = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    try { setColor(Color.parseColor(colorHex)) } catch (_: Exception) { setColor(Color.parseColor("#0284C7")) }
+                    setStroke((3 * resources.displayMetrics.density).toInt(), Color.WHITE)
+                }
+                background = bg
+                elevation = 12f
+            }
+
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
+
+            layoutParams = WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                type,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 20
+                y = 260
+            }
+
+            var initialX = 0
+            var initialY = 0
+            var initialTouchX = 0f
+            var initialTouchY = 0f
+            var moved = false
+
+            tv.setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        initialX = layoutParams?.x ?: 0
+                        initialY = layoutParams?.y ?: 0
+                        initialTouchX = event.rawX
+                        initialTouchY = event.rawY
+                        moved = false
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = (event.rawX - initialTouchX).toInt()
+                        val dy = (event.rawY - initialTouchY).toInt()
+                        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true
+                        layoutParams?.x = initialX + dx
+                        layoutParams?.y = initialY + dy
+                        try { windowManager?.updateViewLayout(tv, layoutParams) } catch (_: Exception) {}
+                        true
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        if (!moved) {
+                            val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                            launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                            if (launchIntent != null) startActivity(launchIntent)
+                        }
+                        true
+                    }
+                    else -> false
+                }
+            }
+
+            try {
+                windowManager?.addView(tv, layoutParams)
+                bubbleView = tv
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun removeBubble() {
+        runOnUiThread {
+            if (bubbleView != null) {
+                try { windowManager?.removeView(bubbleView) } catch (_: Exception) {}
+                bubbleView = null
+            }
+        }
+    }
+}
+"""
+            open(kt_files[0], "w").write(kt_code)
 
           kts = "android/app/build.gradle.kts"
           groovy = "android/app/build.gradle"
