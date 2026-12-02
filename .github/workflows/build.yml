@@ -34,7 +34,7 @@ jobs:
             git push
           fi
 
-      - name: Generate Android Project, Permissions, Bubble Overlay & Signing
+      - name: Generate Android Project, Permissions, Messenger-Style Bubble & Signing
         run: |
           flutter create --org com.rijude --project-name journey_tracker .
           cp release.jks android/app/release.jks
@@ -55,6 +55,7 @@ jobs:
           import android.provider.Settings
           import android.view.Gravity
           import android.view.MotionEvent
+          import android.view.View
           import android.view.WindowManager
           import android.widget.TextView
           import io.flutter.embedding.android.FlutterActivity
@@ -65,7 +66,10 @@ jobs:
               private val CHANNEL = "com.rijude.journey_tracker/bubble"
               private var windowManager: WindowManager? = null
               private var bubbleView: TextView? = null
+              private var closeTargetView: TextView? = null
               private var layoutParams: WindowManager.LayoutParams? = null
+              private var closeParams: WindowManager.LayoutParams? = null
+              private var userDismissedBubble: Boolean = false
 
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
@@ -85,10 +89,16 @@ jobs:
                               }
                               result.success(true)
                           }
+                          "resetBubbleDismiss" -> {
+                              userDismissedBubble = false
+                              result.success(true)
+                          }
                           "showBubble" -> {
                               val text = call.argument<String>("text") ?: "0.0 km"
                               val colorHex = call.argument<String>("color") ?: "#0284C7"
-                              showOrUpdateBubble(text, colorHex)
+                              if (!userDismissedBubble) {
+                                  showOrUpdateBubble(text, colorHex)
+                              }
                               result.success(true)
                           }
                           "hideBubble" -> {
@@ -108,29 +118,60 @@ jobs:
                           return@runOnUiThread
                       }
                       windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                      val tv = TextView(this).apply {
-                          this.text = text
-                          setTextColor(Color.WHITE)
-                          textSize = 11f
-                          typeface = Typeface.DEFAULT_BOLD
-                          gravity = Gravity.CENTER
-                          val sizePx = (66 * resources.displayMetrics.density).toInt()
-                          width = sizePx
-                          height = sizePx
-                          val bg = GradientDrawable().apply {
-                              shape = GradientDrawable.OVAL
-                              try { setColor(Color.parseColor(colorHex)) } catch (_: Exception) { setColor(Color.parseColor("#0284C7")) }
-                              setStroke((3 * resources.displayMetrics.density).toInt(), Color.WHITE)
-                          }
-                          background = bg
-                          elevation = 12f
-                      }
+                      val density = resources.displayMetrics.density
 
                       val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                       } else {
                           @Suppress("DEPRECATION")
                           WindowManager.LayoutParams.TYPE_PHONE
+                      }
+
+                      // Bottom Cross (X) Dismiss Target
+                      val closeTv = TextView(this).apply {
+                          this.text = "✕"
+                          setTextColor(Color.WHITE)
+                          textSize = 20f
+                          typeface = Typeface.DEFAULT_BOLD
+                          gravity = Gravity.CENTER
+                          val cSize = (56 * density).toInt()
+                          width = cSize
+                          height = cSize
+                          background = GradientDrawable().apply {
+                              shape = GradientDrawable.OVAL
+                              setColor(Color.parseColor("#DC2626"))
+                              setStroke((2.5f * density).toInt(), Color.WHITE)
+                          }
+                          visibility = View.GONE
+                          elevation = 16f
+                      }
+
+                      closeParams = WindowManager.LayoutParams(
+                          WindowManager.LayoutParams.WRAP_CONTENT,
+                          WindowManager.LayoutParams.WRAP_CONTENT,
+                          type,
+                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                          PixelFormat.TRANSLUCENT
+                      ).apply {
+                          gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                          y = (42 * density).toInt()
+                      }
+
+                      val tv = TextView(this).apply {
+                          this.text = text
+                          setTextColor(Color.WHITE)
+                          textSize = 11f
+                          typeface = Typeface.DEFAULT_BOLD
+                          gravity = Gravity.CENTER
+                          val sizePx = (66 * density).toInt()
+                          width = sizePx
+                          height = sizePx
+                          background = GradientDrawable().apply {
+                              shape = GradientDrawable.OVAL
+                              try { setColor(Color.parseColor(colorHex)) } catch (_: Exception) { setColor(Color.parseColor("#0284C7")) }
+                              setStroke((3 * density).toInt(), Color.WHITE)
+                          }
+                          elevation = 14f
                       }
 
                       layoutParams = WindowManager.LayoutParams(
@@ -159,6 +200,7 @@ jobs:
                                   initialTouchX = event.rawX
                                   initialTouchY = event.rawY
                                   moved = false
+                                  closeTv.visibility = View.VISIBLE
                                   true
                               }
                               MotionEvent.ACTION_MOVE -> {
@@ -168,10 +210,25 @@ jobs:
                                   layoutParams?.x = initialX + dx
                                   layoutParams?.y = initialY + dy
                                   try { windowManager?.updateViewLayout(tv, layoutParams) } catch (_: Exception) {}
+
+                                  val screenH = resources.displayMetrics.heightPixels
+                                  if (event.rawY > screenH - (130 * density)) {
+                                      closeTv.scaleX = 1.25f
+                                      closeTv.scaleY = 1.25f
+                                  } else {
+                                      closeTv.scaleX = 1.0f
+                                      closeTv.scaleY = 1.0f
+                                  }
                                   true
                               }
                               MotionEvent.ACTION_UP -> {
-                                  if (!moved) {
+                                  closeTv.visibility = View.GONE
+                                  val screenH = resources.displayMetrics.heightPixels
+                                  if (moved && event.rawY > screenH - (130 * density)) {
+                                      // Dismissed via X button; background tracking continues!
+                                      userDismissedBubble = true
+                                      removeBubble()
+                                  } else if (!moved) {
                                       val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
                                       launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                                       if (launchIntent != null) startActivity(launchIntent)
@@ -183,7 +240,9 @@ jobs:
                       }
 
                       try {
+                          windowManager?.addView(closeTv, closeParams)
                           windowManager?.addView(tv, layoutParams)
+                          closeTargetView = closeTv
                           bubbleView = tv
                       } catch (_: Exception) {}
                   }
@@ -194,6 +253,10 @@ jobs:
                       if (bubbleView != null) {
                           try { windowManager?.removeView(bubbleView) } catch (_: Exception) {}
                           bubbleView = null
+                      }
+                      if (closeTargetView != null) {
+                          try { windowManager?.removeView(closeTargetView) } catch (_: Exception) {}
+                          closeTargetView = null
                       }
                   }
               }
