@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.1.2",
+  "latest_version": "2.1.3",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Live Location Sharing + Zomato-Style Floating Mini Bubble",
-    "Google Maps Compass Heading Rotation & Auto Mileage/Charging Calculator",
-    "11 Vehicle Options, Nearest Hospital & 10 Premium Theme Colors"
+    "Single-line Start/Finish Button + Drag-to-X Dismissible Bubble",
+    "Live Speedometer (Current/Max/Avg) + Over-Speed Voice Alert & Rain Forecast",
+    "Home / Room Location Setter with Live Shortest Road Distance & Go Home"
   ]
 }
