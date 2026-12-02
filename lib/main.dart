@@ -22,7 +22,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.0';
+const String kCurrentVersion = '2.3.0';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -58,14 +58,22 @@ bool isNonFuelCycle(String type) {
   return type == 'Cycle';
 }
 
+String getGoogleTravelMode(String vehicleType) {
+  if (vehicleType == 'Cycle' || vehicleType == 'Ev-Cycle') {
+    return 'bicycling';
+  }
+  return 'driving';
+}
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const JourneyTrackerApp());
 }
 
-Future<void> openGoogleMapsNav(double lat, double lng) async {
+Future<void> openGoogleMapsNav(double lat, double lng,
+    {String travelMode = 'driving'}) async {
   final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=driving');
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=$travelMode');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -169,8 +177,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'dist': 'Total Distance',
     'dur': 'Duration',
     'start_time': 'Start Time',
-    'start_btn': 'Start Your Journey',
-    'finish_btn': 'Finish Your Journey',
+    'start_btn': 'Start Journey',
+    'finish_btn': 'Finish Journey',
     'daily': 'Daily',
     'weekly': 'Weekly',
     'monthly': 'Monthly',
@@ -208,8 +216,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'Online Pay',
     'net_profit': 'Net Profit',
     'share_report': 'Share Report (WhatsApp)',
-    'share_live': 'Share Live Location',
-    'appearance_voice': 'Appearance, Bubble, Voice & Language',
+    'appearance_voice': 'Appearance, Bubble, Speed & Language',
     'floating_bubble': 'Floating Mini Bubble',
     'voice_alerts': 'Voice Milestone Alerts',
     'voice_interval': 'Voice Alert Interval',
@@ -221,6 +228,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'check_update': 'Check for New Update',
     'search_hint': 'Search place on map (e.g. Tea, Puncture)...',
     'all_in_maps': 'All in Maps',
+    'away_home': 'Away from Home',
+    'go_home': 'Go Home',
   },
   'bn': {
     'name': 'বাংলা',
@@ -228,8 +237,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'dist': 'মোট দূরত্ব',
     'dur': 'মোট সময়',
     'start_time': 'শুরুর সময়',
-    'start_btn': 'যাত্রা শুরু করুন',
-    'finish_btn': 'যাত্রা শেষ করুন',
+    'start_btn': 'যাত্রা শুরু',
+    'finish_btn': 'যাত্রা শেষ',
     'daily': 'দৈনিক',
     'weekly': 'সাপ্তাহিক',
     'monthly': 'মাসিক',
@@ -267,9 +276,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'অনলাইন আয়',
     'net_profit': 'আসল লাভ',
     'share_report': 'রিপোর্ট শেয়ার (WhatsApp)',
-    'share_live': 'লাইভ লোকেশন শেয়ার',
-    'appearance_voice': 'থিম, বাবেল, ভয়েস ও ভাষা',
-    'floating_bubble': 'ফ্লোটিং মিনি বাবেল (Zomato স্টাইল)',
+    'appearance_voice': 'থিম, বাবেল, স্পিড ও ভাষা',
+    'floating_bubble': 'ফ্লোটিং মিনি বাবেল (X-এ টানলে হাইড)',
     'voice_alerts': 'ভয়েস মাইলস্টোন অ্যালার্ট',
     'voice_interval': 'কত কিমি পর ভয়েস বলবে',
     'voice_select': 'গুগল ভয়েস পরিবর্তন',
@@ -280,6 +288,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'check_update': 'নতুন আপডেট চেক করুন',
     'search_hint': 'ম্যাপে খুঁজুন (যেমন: চা, পাংচার, স্টেশন)...',
     'all_in_maps': 'সব ম্যাপে দেখুন',
+    'away_home': 'বাড়ি থেকে দূরত্ব',
+    'go_home': 'বাড়ি ফিরুন',
   },
   'hi': {
     'name': 'हिन्दी',
@@ -288,7 +298,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'dur': 'अवधि',
     'start_time': 'शुरू समय',
     'start_btn': 'यात्रा शुरू करें',
-    'finish_btn': 'यात्रा समाप्त करें',
+    'finish_btn': 'यात्रा समाप्त',
     'daily': 'दैनिक',
     'weekly': 'साप्ताहिक',
     'monthly': 'मासिक',
@@ -327,8 +337,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'ऑनलाइन पेमेंट',
     'net_profit': 'शुद्ध लाभ',
     'share_report': 'रिपोर्ट शेयर (WhatsApp)',
-    'share_live': 'लाइव लोकेशन शेयर करें',
-    'appearance_voice': 'थीम, बबल, आवाज़ और भाषा',
+    'appearance_voice': 'थीम, बबल, स्पीड और भाषा',
     'floating_bubble': 'फ्लोटिंग मिनी बबल',
     'voice_alerts': 'वॉइस माइलस्टोन अलर्ट',
     'voice_interval': 'वॉइस अलर्ट दूरी',
@@ -340,6 +349,8 @@ const Map<String, Map<String, String>> kTranslations = {
     'check_update': 'नया अपडेट चेक करें',
     'search_hint': 'मैप पर खोजें (जैसे: चाय, पंक्चर, स्टेशन)...',
     'all_in_maps': 'सभी मैप में देखें',
+    'away_home': 'घर से दूरी',
+    'go_home': 'घर जाएं',
   },
   'mr': {'name': 'मराठी'},
   'te': {'name': 'తెలుగు'},
@@ -481,7 +492,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
   static const String _activeKey = 'active_session_v2';
   static const String _parkingKey = 'parking_db_v1';
-  static const String _profileKey = 'rider_profile_v3';
+  static const String _profileKey = 'rider_profile_v4';
   static const String _earningsKey = 'rider_earnings_v1';
 
   int _navIndex = 0;
@@ -501,16 +512,35 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     'fuelOrChargeCost': 105.0,
     'serviceIntervalKm': 2000.0,
     'lastServiceKm': 0.0,
+    'speedLimitKmh': 60.0,
+    'homeLat': null,
+    'homeLng': null,
+    'homeLabel': '',
     'photoBase64': '',
   };
 
   bool _isEditingProfile = true;
+  bool _isSavingHome = false;
   bool _bubbleEnabled = true;
   bool _voiceAlertsEnabled = true;
   double _voiceIntervalKm = 1.0;
   double _lastSpokenMilestoneKm = 0.0;
   String _selectedVoiceName = '';
   List<TripData> _availableVoices = [];
+
+  // Speedometer & Over-speed state
+  double _currentSpeedKmh = 0.0;
+  double _maxSpeedKmh = 0.0;
+  DateTime? _lastOverspeedAlert;
+
+  // Weather & Rain Alert state
+  String _weatherText = '';
+  int _rainProbPct = 0;
+  bool _weatherLoading = false;
+
+  // Home / Room Road Distance state
+  double? _awayFromHomeRoadKm;
+  DateTime? _lastHomeDistCalc;
 
   String _filter = 'daily';
 
@@ -545,6 +575,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       TextEditingController(text: '105');
   final TextEditingController _serviceKmCtrl =
       TextEditingController(text: '2000');
+  final TextEditingController _speedLimitCtrl =
+      TextEditingController(text: '60');
+  final TextEditingController _homeLabelCtrl =
+      TextEditingController(text: 'My Room / Home');
 
   StreamSubscription<Position>? _posSub;
   StreamSubscription<ServiceStatus>? _gpsSub;
@@ -564,6 +598,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return cost / mileage;
   }
 
+  double get _speedLimitKmh =>
+      (_profile['speedLimitKmh'] as num?)?.toDouble() ?? 60.0;
+
+  double get _avgSpeedKmh {
+    if (_elapsedSec <= 0 || _totalKm <= 0) return 0.0;
+    return _totalKm / (_elapsedSec / 3600.0);
+  }
+
+  bool get _hasSavedHome =>
+      _profile['homeLat'] != null && _profile['homeLng'] != null;
+
   @override
   void initState() {
     super.initState();
@@ -574,6 +619,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAndResumeActiveSession();
       await _checkGpsEnabledPrompt();
+      _refreshWeatherAndHomeDistance();
       _checkForAppUpdate();
     });
   }
@@ -594,6 +640,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _mileageCtrl.dispose();
     _fuelCostCtrl.dispose();
     _serviceKmCtrl.dispose();
+    _speedLimitCtrl.dispose();
+    _homeLabelCtrl.dispose();
     super.dispose();
   }
 
@@ -602,14 +650,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _showOrUpdateFloatingBubble() async {
-    if (!_bubbleEnabled) return;
+    if (!_bubbleEnabled || !_isTracking) return;
     try {
       final bool hasPerm =
           await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
       if (hasPerm) {
-        final String label = _isTracking
-            ? '${_totalKm.toStringAsFixed(2)}\nkm'
-            : 'Ready\n0.0 km';
+        final String label = '${_totalKm.toStringAsFixed(2)}\nkm';
         await _bubbleChannel.invokeMethod('showBubble', {
           'text': label,
           'color': _colorToHex(widget.accentColor),
@@ -624,6 +670,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  Future<void> _resetBubbleDismissState() async {
+    try {
+      await _bubbleChannel.invokeMethod('resetBubbleDismiss');
+    } catch (_) {}
+  }
+
   Future<void> _ensureOverlayPermissionPrompt() async {
     if (!_bubbleEnabled || !mounted) return;
     try {
@@ -635,7 +687,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           builder: (ctx) => AlertDialog(
             title: const Text('Floating Mini Bubble'),
             content: const Text(
-                'Enable "Display over other apps" to see a floating round KM bubble on your screen when minimized.'),
+                'Enable "Display over other apps" to see a floating round KM bubble when minimized (drag to X to hide anytime).'),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
@@ -651,6 +703,162 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {}
+  }
+
+  // Free Live Weather & Rain Alert (Open-Meteo API - No API key needed)
+  Future<void> _refreshWeatherAndHomeDistance() async {
+    double? lat = _lastLat;
+    double? lng = _lastLng;
+    if (lat == null || lng == null) {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 6),
+          ),
+        );
+        lat = pos.latitude;
+        lng = pos.longitude;
+        _lastLat = lat;
+        _lastLng = lng;
+      } catch (_) {}
+    }
+    if (lat == null || lng == null) return;
+
+    if (mounted) setState(() => _weatherLoading = true);
+
+    try {
+      final uri = Uri.parse(
+          'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 6);
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 7));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final TripData data = jsonDecode(body);
+        final current = (data['current'] as TripData?) ?? {};
+        final double temp = (current['temperature_2m'] as num?)?.toDouble() ?? 0.0;
+        final int wCode = (current['weather_code'] as num?)?.toInt() ?? 0;
+
+        int maxRainNextHours = 0;
+        final hourly = (data['hourly'] as TripData?) ?? {};
+        if (hourly['precipitation_probability'] is List) {
+          final List probs = hourly['precipitation_probability'] as List;
+          final int curHour = DateTime.now().hour;
+          for (int h = curHour; h < math.min(probs.length, curHour + 5); h++) {
+            final int p = (probs[h] as num?)?.toInt() ?? 0;
+            if (p > maxRainNextHours) maxRainNextHours = p;
+          }
+        }
+
+        final String desc = _weatherCodeToLabel(wCode);
+        if (mounted) {
+          setState(() {
+            _weatherText = '${temp.round()}°C • $desc';
+            _rainProbPct = maxRainNextHours;
+          });
+        }
+      }
+      client.close();
+    } catch (_) {}
+
+    if (mounted) setState(() => _weatherLoading = false);
+
+    if (_hasSavedHome) {
+      await _updateShortestRoadDistanceToHome(lat, lng);
+    }
+  }
+
+  String _weatherCodeToLabel(int code) {
+    if (code == 0) return 'Clear Sky';
+    if (code <= 3) return 'Partly Cloudy';
+    if (code == 45 || code == 48) return 'Foggy';
+    if (code >= 51 && code <= 67) return 'Rain / Drizzle';
+    if (code >= 71 && code <= 77) return 'Snow';
+    if (code >= 80 && code <= 82) return 'Rain Showers';
+    if (code >= 95) return 'Thunderstorm';
+    return 'Fair Weather';
+  }
+
+  // Shortest Road Distance from Current Location to Saved Home/Room (via OSRM)
+  Future<void> _updateShortestRoadDistanceToHome(
+      double curLat, double curLng) async {
+    if (!_hasSavedHome) return;
+    final double hLat = (_profile['homeLat'] as num).toDouble();
+    final double hLng = (_profile['homeLng'] as num).toDouble();
+
+    final double straightKm =
+        Geolocator.distanceBetween(curLat, curLng, hLat, hLng) / 1000.0;
+
+    if (mounted && _awayFromHomeRoadKm == null) {
+      setState(() => _awayFromHomeRoadKm = straightKm);
+    }
+
+    try {
+      final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
+      final String profileMode =
+          (vType == 'Cycle' || vType == 'Ev-Cycle') ? 'bike' : 'driving';
+      final uri = Uri.parse(
+          'https://router.project-osrm.org/route/v1/$profileMode/$curLng,$curLat;$hLng,$hLat?overview=false&alternatives=true');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 5);
+      final req = await client.getUrl(uri);
+      final res = await req.close().timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final TripData data = jsonDecode(body);
+        if (data['routes'] is List && (data['routes'] as List).isNotEmpty) {
+          double shortestMeters = double.infinity;
+          for (final r in (data['routes'] as List)) {
+            final double d = (r['distance'] as num).toDouble();
+            if (d < shortestMeters) shortestMeters = d;
+          }
+          if (shortestMeters < double.infinity && mounted) {
+            setState(() {
+              _awayFromHomeRoadKm = shortestMeters / 1000.0;
+              _lastHomeDistCalc = DateTime.now();
+            });
+          }
+        }
+      }
+      client.close();
+    } catch (_) {}
+  }
+
+  Future<void> _setCurrentLocationAsHome() async {
+    if (!await _requestAllPermissions()) return;
+    setState(() => _isSavingHome = true);
+    try {
+      final pos = await _getAccurateParkingPosition();
+      setState(() {
+        _profile['homeLat'] = pos.latitude;
+        _profile['homeLng'] = pos.longitude;
+        _profile['homeLabel'] = _homeLabelCtrl.text.trim().isEmpty
+            ? 'My Room / Home'
+            : _homeLabelCtrl.text.trim();
+        _awayFromHomeRoadKm = 0.0;
+      });
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_profileKey, jsonEncode(_profile));
+      await _writeDeviceBackup();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+                'Home / Room location saved (${pos.accuracy.round()}m accuracy)!'),
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not lock GPS for Home location.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSavingHome = false);
+    }
   }
 
   Future<void> _initNotificationsAndTts() async {
@@ -759,6 +967,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _mileageCtrl.text = (_profile['mileageKm'] ?? 45.0).toString();
     _fuelCostCtrl.text = (_profile['fuelOrChargeCost'] ?? 105.0).toString();
     _serviceKmCtrl.text = (_profile['serviceIntervalKm'] ?? 2000.0).toString();
+    _speedLimitCtrl.text = (_profile['speedLimitKmh'] ?? 60.0).toString();
+    _homeLabelCtrl.text =
+        (_profile['homeLabel'] ?? 'My Room / Home').toString();
     if (!kVehicleOptions.contains(_profile['vehicleType'])) {
       _profile['vehicleType'] = 'Bike';
     }
@@ -1021,6 +1232,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           double.tryParse(_fuelCostCtrl.text.trim()) ?? 105.0;
       _profile['serviceIntervalKm'] =
           double.tryParse(_serviceKmCtrl.text.trim()) ?? 2000.0;
+      _profile['speedLimitKmh'] =
+          double.tryParse(_speedLimitCtrl.text.trim()) ?? 60.0;
+      _profile['homeLabel'] = _homeLabelCtrl.text.trim().isEmpty
+          ? 'My Room / Home'
+          : _homeLabelCtrl.text.trim();
       _isEditingProfile = false;
     });
 
@@ -1045,6 +1261,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'isTracking': _isTracking,
       'distanceKm': double.parse(_totalKm.toStringAsFixed(2)),
       'durationSec': _elapsedSec,
+      'speedKmh': _currentSpeedKmh,
+      'maxSpeedKmh': _maxSpeedKmh,
       'route': List.from(_routePoints),
       'stops': List.from(_stops),
       'parkings': List.from(_tripParkings),
@@ -1059,7 +1277,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _showOrUpdateFloatingBubble();
       }
     } else if (state == AppLifecycleState.resumed) {
+      // Hide bubble while inside app and re-enable it so next minimize shows it again
       _hideFloatingBubble();
+      _resetBubbleDismissState();
       _checkGpsEnabledPrompt();
       if (_isTracking) {
         _pollBackgroundPositionFallback();
@@ -1122,6 +1342,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final now = DateTime.now();
     _lastGpsPing = now;
 
+    // Live Speedometer & Over-speed Voice Alert
+    final double speedKmh = pos.speed > 0.5 ? (pos.speed * 3.6) : 0.0;
+    if (speedKmh != _currentSpeedKmh || speedKmh > _maxSpeedKmh) {
+      setState(() {
+        _currentSpeedKmh = speedKmh;
+        if (speedKmh > _maxSpeedKmh) {
+          _maxSpeedKmh = speedKmh;
+        }
+      });
+    }
+
+    if (speedKmh > _speedLimitKmh && _speedLimitKmh > 0) {
+      if (_lastOverspeedAlert == null ||
+          now.difference(_lastOverspeedAlert!).inSeconds >= 20) {
+        _lastOverspeedAlert = now;
+        _speakVoice(
+            'Over speed warning! You are riding at ${speedKmh.round()} kilometers per hour.');
+      }
+    }
+
     if (_lastLat != null && _lastLng != null) {
       final distMeters = Geolocator.distanceBetween(
         _lastLat!,
@@ -1152,6 +1392,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         });
 
         _showOrUpdateFloatingBubble();
+
+        if (_hasSavedHome &&
+            (_lastHomeDistCalc == null ||
+                now.difference(_lastHomeDistCalc!).inSeconds >= 30)) {
+          _updateShortestRoadDistanceToHome(pos.latitude, pos.longitude);
+        }
 
         if (_totalKm >= _lastSpokenMilestoneKm + _voiceIntervalKm) {
           final int steps = (_totalKm / _voiceIntervalKm).floor();
@@ -1188,6 +1434,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ]);
         _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
       });
+      if (_hasSavedHome) {
+        _updateShortestRoadDistanceToHome(pos.latitude, pos.longitude);
+      }
       _saveActiveSession();
       _broadcastLive();
     }
@@ -1206,7 +1455,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Share Live Location via WhatsApp / SMS / Apps
   Future<void> _shareLiveLocationNow() async {
     if (!await _requestAllPermissions()) return;
     setState(() => _statusMsg = 'Getting live location to share...');
@@ -1856,8 +2104,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!isResume) {
       if (!await _requestAllPermissions()) return;
       await _ensureOverlayPermissionPrompt();
+      await _resetBubbleDismissState();
       _startTime = DateTime.now();
       _totalKm = 0.0;
+      _currentSpeedKmh = 0.0;
+      _maxSpeedKmh = 0.0;
       _lastSpokenMilestoneKm = 0.0;
       _lastLat = null;
       _lastLng = null;
@@ -1947,6 +2198,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'endStr': DateFormat('hh:mm:ss a').format(endTime),
       'durationSec': durSec,
       'distanceKm': savedKm,
+      'maxSpeedKmh': double.parse(_maxSpeedKmh.toStringAsFixed(1)),
       'route': List.from(_routePoints),
       'stops': List.from(_stops),
       'parkings': List.from(_tripParkings),
@@ -1956,6 +2208,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _isTracking = false;
       _trips.insert(0, trip);
       _totalKm = 0.0;
+      _currentSpeedKmh = 0.0;
+      _maxSpeedKmh = 0.0;
       _elapsedSec = 0;
       _startTime = null;
       _lastLat = null;
@@ -2287,15 +2541,150 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final double todayOnline = _todayOnlineEarning;
     final double netProfit = (todayCod + todayOnline) - todayFuelCost;
 
+    final bool isOverSpeed =
+        _isTracking && _currentSpeedKmh > _speedLimitKmh && _speedLimitKmh > 0;
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
+          // Live Weather + Rain Alert & Away From Home Tracker Banner
+          if (_weatherText.isNotEmpty || _hasSavedHome)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                      color: Colors.black.withOpacity(0.06), blurRadius: 8)
+                ],
+              ),
+              child: Column(
+                children: [
+                  if (_weatherText.isNotEmpty)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _rainProbPct >= 40
+                                  ? Icons.thunderstorm_rounded
+                                  : Icons.wb_sunny_rounded,
+                              color: _rainProbPct >= 40
+                                  ? Colors.blue
+                                  : Colors.amber.shade700,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _weatherText,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                          ],
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: _rainProbPct >= 40
+                                ? Colors.blue.withOpacity(0.15)
+                                : Colors.green.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            _rainProbPct >= 40
+                                ? 'Rain Alert: $_rainProbPct%'
+                                : 'Rain: $_rainProbPct%',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: _rainProbPct >= 40
+                                  ? Colors.blue.shade700
+                                  : Colors.green.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (_weatherText.isNotEmpty && _hasSavedHome)
+                    const Divider(height: 14),
+                  if (_hasSavedHome)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Icon(Icons.home_pin_rounded,
+                                  color: widget.accentColor, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${t('away_home')}: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} km' : '...'}',
+                                      style: const TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold),
+                                    ),
+                                    Text(
+                                      (_profile['homeLabel'] ??
+                                              'My Room / Home')
+                                          .toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                          fontSize: 11, color: Colors.grey),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: widget.accentColor,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 6),
+                            minimumSize: const Size(0, 32),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                          ),
+                          onPressed: () {
+                            final String mode = getGoogleTravelMode(
+                                (_profile['vehicleType'] ?? 'Bike').toString());
+                            openGoogleMapsNav(
+                              (_profile['homeLat'] as num).toDouble(),
+                              (_profile['homeLng'] as num).toDouble(),
+                              travelMode: mode,
+                            );
+                          },
+                          icon: const Icon(Icons.navigation_rounded, size: 15),
+                          label: Text(t('go_home'),
+                              style: const TextStyle(fontSize: 11.5)),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+
+          // Live Tracking + Speedometer Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isOverSpeed
+                  ? Border.all(color: Colors.red, width: 2.5)
+                  : null,
               boxShadow: [
                 BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
               ],
@@ -2353,40 +2742,96 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
+
+                // Live Speedometer HUD (Current / Max / Avg Speed)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: isOverSpeed
+                        ? Colors.red.withOpacity(0.14)
+                        : innerColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _miniSpeedItem(
+                        '${_currentSpeedKmh.toStringAsFixed(0)} km/h',
+                        isOverSpeed ? 'OVER SPEED!' : 'Live Speed',
+                        isOverSpeed ? Colors.red : widget.accentColor,
+                      ),
+                      _miniSpeedItem(
+                        '${_maxSpeedKmh.toStringAsFixed(0)} km/h',
+                        'Max Speed',
+                        Colors.orange,
+                      ),
+                      _miniSpeedItem(
+                        '${_avgSpeedKmh.toStringAsFixed(1)} km/h',
+                        'Avg Speed',
+                        Colors.teal,
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 8),
                 Text(
                   '${t('start_time')}: ${_startTime != null ? DateFormat('hh:mm:ss a').format(_startTime!) : '--:--:--'}',
-                  style: const TextStyle(fontSize: 13, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12.5, color: Colors.grey),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+
+                // Clean Single-Line Start/Finish Button + Live Map + Share Live
                 Row(
                   children: [
                     Expanded(
                       child: SizedBox(
-                        height: 52,
+                        height: 50,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor:
                                 _isTracking ? Colors.red : widget.accentColor,
                             foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
                           ),
                           onPressed: _isTracking
                               ? _finishJourney
                               : () => _startJourney(),
-                          child: Text(
-                            _isTracking ? t('finish_btn') : t('start_btn'),
-                            style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.bold),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _isTracking
+                                      ? Icons.stop_circle_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  _isTracking
+                                      ? t('finish_btn')
+                                      : t('start_btn'),
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     SizedBox(
-                      height: 52,
-                      width: 52,
+                      height: 50,
+                      width: 50,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innerColor,
@@ -2413,14 +2858,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             ),
                           );
                         },
-                        child: const Icon(Icons.visibility_rounded, size: 24),
+                        child: const Icon(Icons.visibility_rounded, size: 23),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    // Live Location Sharing Button
                     SizedBox(
-                      height: 52,
-                      width: 52,
+                      height: 50,
+                      width: 50,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green.withOpacity(0.14),
@@ -2434,8 +2878,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                         ),
                         onPressed: _shareLiveLocationNow,
-                        child: const Icon(Icons.share_location_rounded,
-                            size: 24),
+                        child:
+                            const Icon(Icons.share_location_rounded, size: 23),
                       ),
                     ),
                   ],
@@ -2765,6 +3209,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
   }
 
+  Widget _miniSpeedItem(String val, String lbl, Color col) {
+    return Column(
+      children: [
+        Text(val,
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.bold, color: col)),
+        Text(lbl, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+      ],
+    );
+  }
+
   Widget _buildProfileTab(Color cardColor, Color innerColor) {
     final String riderName = (_profile['name'] ?? '').toString();
     final String phone = (_profile['phone'] ?? '').toString();
@@ -2877,6 +3332,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
+                  if (_hasSavedHome) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.teal.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.home_pin_rounded,
+                              color: Colors.teal, size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Home/Room Set: ${_profile['homeLabel']}',
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (!isCycle) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -3128,6 +3608,52 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
 
+            // Home / Room Location Setter
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: innerColor,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: widget.accentColor.withOpacity(0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Room / Home Location (For Live Distance)',
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _homeLabelCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Room / Home Label (e.g. Bolpur Room)',
+                      prefixIcon: Icon(Icons.home_rounded),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.teal,
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed:
+                          _isSavingHome ? null : _setCurrentLocationAsHome,
+                      icon: const Icon(Icons.my_location_rounded, size: 18),
+                      label: Text(_isSavingHome
+                          ? 'Locking GPS...'
+                          : (_hasSavedHome
+                              ? 'Update Current Location as Home/Room'
+                              : 'Set Current Location as Home/Room')),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
             TextField(
               controller: _nameCtrl,
               decoration: const InputDecoration(
@@ -3191,7 +3717,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 12),
 
-            // Auto Mileage / Charging Cost Calculator
             if (!isCycle) ...[
               Text(
                 isEv
@@ -3291,13 +3816,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _speedLimitCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Speed Limit (km/h)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Expanded(
                   child: TextField(
                     controller: _serviceKmCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Service Interval (KM)',
+                      labelText: 'Service (KM)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -3354,8 +3890,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   leading: Icon(Icons.bubble_chart_rounded,
                       color: widget.accentColor),
                   title: Text(t('floating_bubble')),
-                  subtitle:
-                      const Text('Shows mini KM bubble when app is minimized'),
+                  subtitle: const Text(
+                      'Drag bubble to X to hide; re-appears when app opens'),
                   trailing: Switch(
                     value: _bubbleEnabled,
                     onChanged: (val) async {
@@ -3377,7 +3913,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       color: widget.accentColor),
                   title: Text(t('voice_alerts')),
                   subtitle: Text(
-                      'Every ${_voiceIntervalKm % 1 == 0 ? _voiceIntervalKm.toInt() : _voiceIntervalKm} km, Start & Finish'),
+                      'Every ${_voiceIntervalKm % 1 == 0 ? _voiceIntervalKm.toInt() : _voiceIntervalKm} km + Over-Speed Alert'),
                   trailing: Switch(
                     value: _voiceAlertsEnabled,
                     onChanged: (val) async {
@@ -4216,7 +4752,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -4276,7 +4812,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -4925,7 +5461,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.3.0');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -5323,7 +5859,6 @@ double _calcBearing(LatLng start, LatLng end) {
   return math.atan2(y, x);
 }
 
-// Live Map Screen with Compass Heading Rotation (Google Maps Navigation Style) + Share Live Button
 class LiveMapScreen extends StatefulWidget {
   final ValueNotifier<TripData> liveNotifier;
   final String title;
@@ -5450,7 +5985,6 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
             ),
           );
 
-          // Arrow rotates smoothly with phone compass heading
           final double arrowRad = _deviceHeadingDeg * math.pi / 180;
           markers.add(
             Marker(
