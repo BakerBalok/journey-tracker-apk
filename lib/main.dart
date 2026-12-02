@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -20,13 +22,16 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.1.1';
+const String kCurrentVersion = '2.2.0';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
 const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
+
+const MethodChannel _bubbleChannel =
+    MethodChannel('com.rijude.journey_tracker/bubble');
 
 const List<String> kVehicleOptions = [
   'Bike',
@@ -41,6 +46,17 @@ const List<String> kVehicleOptions = [
   'Tuk-Tuk',
   'Others',
 ];
+
+bool isElectricVehicle(String type) {
+  return type == 'Ev-Bike' ||
+      type == 'Ev-Cycle' ||
+      type == 'Ev-Car' ||
+      type == 'Toto';
+}
+
+bool isNonFuelCycle(String type) {
+  return type == 'Cycle';
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -88,7 +104,7 @@ Future<void> sendEmergencySms(String message) async {
   } catch (_) {}
 }
 
-Future<void> shareShiftReport(String text) async {
+Future<void> shareTextMessage(String text) async {
   final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -192,7 +208,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'Online Pay',
     'net_profit': 'Net Profit',
     'share_report': 'Share Report (WhatsApp)',
-    'appearance_voice': 'Appearance, Voice & Language',
+    'share_live': 'Share Live Location',
+    'appearance_voice': 'Appearance, Bubble, Voice & Language',
+    'floating_bubble': 'Floating Mini Bubble',
     'voice_alerts': 'Voice Milestone Alerts',
     'voice_interval': 'Voice Alert Interval',
     'voice_select': 'Google Voice Style',
@@ -249,7 +267,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'অনলাইন আয়',
     'net_profit': 'আসল লাভ',
     'share_report': 'রিপোর্ট শেয়ার (WhatsApp)',
-    'appearance_voice': 'থিম, ভয়েস ও ভাষা সেটিংস',
+    'share_live': 'লাইভ লোকেশন শেয়ার',
+    'appearance_voice': 'থিম, বাবেল, ভয়েস ও ভাষা',
+    'floating_bubble': 'ফ্লোটিং মিনি বাবেল (Zomato স্টাইল)',
     'voice_alerts': 'ভয়েস মাইলস্টোন অ্যালার্ট',
     'voice_interval': 'কত কিমি পর ভয়েস বলবে',
     'voice_select': 'গুগল ভয়েস পরিবর্তন',
@@ -307,7 +327,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'ऑनलाइन पेमेंट',
     'net_profit': 'शुद्ध लाभ',
     'share_report': 'रिपोर्ट शेयर (WhatsApp)',
-    'appearance_voice': 'थीम, आवाज़ और भाषा',
+    'share_live': 'लाइव लोकेशन शेयर करें',
+    'appearance_voice': 'थीम, बबल, आवाज़ और भाषा',
+    'floating_bubble': 'फ्लोटिंग मिनी बबल',
     'voice_alerts': 'वॉइस माइलस्टोन अलर्ट',
     'voice_interval': 'वॉइस अलर्ट दूरी',
     'voice_select': 'गूगल वॉइस चुनें',
@@ -328,18 +350,17 @@ const Map<String, Map<String, String>> kTranslations = {
   'pa': {'name': 'ਪੰਜਾਬੀ'},
 };
 
-// 10 Premium Curated Colors
 const List<Color> kAccentColors = [
-  Color(0xFF0284C7), // Ocean Sky Blue
-  Color(0xFF0D9488), // Emerald Teal
-  Color(0xFF16A34A), // Forest Green
-  Color(0xFFE11D48), // Crimson Rose
-  Color(0xFF7C3AED), // Royal Amethyst
-  Color(0xFF4F46E5), // Midnight Indigo
-  Color(0xFFD97706), // Amber Gold
-  Color(0xFFEA580C), // Sunset Terracotta
-  Color(0xFFDB2777), // Electric Magenta
-  Color(0xFF334155), // Titanium Slate
+  Color(0xFF0284C7),
+  Color(0xFF0D9488),
+  Color(0xFF16A34A),
+  Color(0xFFE11D48),
+  Color(0xFF7C3AED),
+  Color(0xFF4F46E5),
+  Color(0xFFD97706),
+  Color(0xFFEA580C),
+  Color(0xFFDB2777),
+  Color(0xFF334155),
 ];
 
 const Color kRouteLineColor = Color(0xFFE11D48);
@@ -460,7 +481,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   static const String _dbKey = 'trips_db_v3';
   static const String _activeKey = 'active_session_v2';
   static const String _parkingKey = 'parking_db_v1';
-  static const String _profileKey = 'rider_profile_v2';
+  static const String _profileKey = 'rider_profile_v3';
   static const String _earningsKey = 'rider_earnings_v1';
 
   int _navIndex = 0;
@@ -476,13 +497,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     'bloodGroup': 'O+',
     'emergencyPhone': '',
     'dailyGoalKm': 50.0,
-    'costPerKm': 2.0,
+    'mileageKm': 45.0,
+    'fuelOrChargeCost': 105.0,
     'serviceIntervalKm': 2000.0,
     'lastServiceKm': 0.0,
     'photoBase64': '',
   };
 
   bool _isEditingProfile = true;
+  bool _bubbleEnabled = true;
   bool _voiceAlertsEnabled = true;
   double _voiceIntervalKm = 1.0;
   double _lastSpokenMilestoneKm = 0.0;
@@ -517,7 +540,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   final TextEditingController _vehicleNoCtrl = TextEditingController();
   final TextEditingController _emergencyCtrl = TextEditingController();
   final TextEditingController _goalKmCtrl = TextEditingController(text: '50');
-  final TextEditingController _costKmCtrl = TextEditingController(text: '2.0');
+  final TextEditingController _mileageCtrl = TextEditingController(text: '45');
+  final TextEditingController _fuelCostCtrl =
+      TextEditingController(text: '105');
   final TextEditingController _serviceKmCtrl =
       TextEditingController(text: '2000');
 
@@ -527,6 +552,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   String t(String key) =>
       kTranslations[widget.lang]?[key] ?? kTranslations['en']![key] ?? key;
+
+  double get _calculatedCostPerKm {
+    final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
+    if (isNonFuelCycle(vType)) return 0.0;
+    final double mileage =
+        (_profile['mileageKm'] as num?)?.toDouble() ?? 45.0;
+    final double cost =
+        (_profile['fuelOrChargeCost'] as num?)?.toDouble() ?? 105.0;
+    if (mileage <= 0) return 0.0;
+    return cost / mileage;
+  }
 
   @override
   void initState() {
@@ -555,9 +591,66 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _vehicleNoCtrl.dispose();
     _emergencyCtrl.dispose();
     _goalKmCtrl.dispose();
-    _costKmCtrl.dispose();
+    _mileageCtrl.dispose();
+    _fuelCostCtrl.dispose();
     _serviceKmCtrl.dispose();
     super.dispose();
+  }
+
+  String _colorToHex(Color c) {
+    return '#${c.value.toRadixString(16).substring(2).toUpperCase()}';
+  }
+
+  Future<void> _showOrUpdateFloatingBubble() async {
+    if (!_bubbleEnabled) return;
+    try {
+      final bool hasPerm =
+          await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
+      if (hasPerm) {
+        final String label = _isTracking
+            ? '${_totalKm.toStringAsFixed(2)}\nkm'
+            : 'Ready\n0.0 km';
+        await _bubbleChannel.invokeMethod('showBubble', {
+          'text': label,
+          'color': _colorToHex(widget.accentColor),
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _hideFloatingBubble() async {
+    try {
+      await _bubbleChannel.invokeMethod('hideBubble');
+    } catch (_) {}
+  }
+
+  Future<void> _ensureOverlayPermissionPrompt() async {
+    if (!_bubbleEnabled || !mounted) return;
+    try {
+      final bool hasPerm =
+          await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
+      if (!hasPerm && mounted) {
+        final ask = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Floating Mini Bubble'),
+            content: const Text(
+                'Enable "Display over other apps" to see a floating round KM bubble on your screen when minimized.'),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Skip')),
+              ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Enable Bubble')),
+            ],
+          ),
+        );
+        if (ask == true) {
+          await _bubbleChannel.invokeMethod('requestOverlayPermission');
+        }
+      }
+    } catch (_) {}
   }
 
   Future<void> _initNotificationsAndTts() async {
@@ -571,6 +664,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _voiceAlertsEnabled = prefs.getBool('voice_alerts') ?? true;
     _voiceIntervalKm = prefs.getDouble('voice_interval_km') ?? 1.0;
     _selectedVoiceName = prefs.getString('voice_name') ?? '';
+    _bubbleEnabled = prefs.getBool('bubble_enabled') ?? true;
 
     try {
       await _tts.setEngine('com.google.android.tts');
@@ -616,7 +710,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
     } catch (_) {}
 
-    // Clearable notification when journey has NOT started yet
     await _updateTopStatusNotification(
       title: 'Journey Tracker Ready',
       body: 'Tap Start when you begin your ride',
@@ -663,7 +756,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _vehicleNoCtrl.text = (_profile['vehicleNo'] ?? '').toString();
     _emergencyCtrl.text = (_profile['emergencyPhone'] ?? '').toString();
     _goalKmCtrl.text = (_profile['dailyGoalKm'] ?? 50.0).toString();
-    _costKmCtrl.text = (_profile['costPerKm'] ?? 2.0).toString();
+    _mileageCtrl.text = (_profile['mileageKm'] ?? 45.0).toString();
+    _fuelCostCtrl.text = (_profile['fuelOrChargeCost'] ?? 105.0).toString();
     _serviceKmCtrl.text = (_profile['serviceIntervalKm'] ?? 2000.0).toString();
     if (!kVehicleOptions.contains(_profile['vehicleType'])) {
       _profile['vehicleType'] = 'Bike';
@@ -921,7 +1015,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _profile['emergencyPhone'] = _emergencyCtrl.text.trim();
       _profile['dailyGoalKm'] =
           double.tryParse(_goalKmCtrl.text.trim()) ?? 50.0;
-      _profile['costPerKm'] = double.tryParse(_costKmCtrl.text.trim()) ?? 2.0;
+      _profile['mileageKm'] =
+          double.tryParse(_mileageCtrl.text.trim()) ?? 45.0;
+      _profile['fuelOrChargeCost'] =
+          double.tryParse(_fuelCostCtrl.text.trim()) ?? 105.0;
       _profile['serviceIntervalKm'] =
           double.tryParse(_serviceKmCtrl.text.trim()) ?? 2000.0;
       _isEditingProfile = false;
@@ -956,7 +1053,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      if (_isTracking && _bubbleEnabled) {
+        _showOrUpdateFloatingBubble();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _hideFloatingBubble();
       _checkGpsEnabledPrompt();
       if (_isTracking) {
         _pollBackgroundPositionFallback();
@@ -1012,7 +1115,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _gpsDialogOpen = false;
   }
 
-  // Strict anti-drift filter: 0.00 km when sitting stationary indoors
   void _handleIncomingPosition(Position pos) {
     if (!_isTracking) return;
     if (pos.accuracy > 45) return;
@@ -1030,7 +1132,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       if (distMeters > 5000) return;
 
-      // Dynamic drift threshold based on current GPS accuracy radius
       final double minEffectiveMove = math.max(15.0, pos.accuracy * 0.85);
       final bool isActivelyMoving = (pos.speed >= 0.85 && distMeters >= 12.0) ||
           (distMeters >= minEffectiveMove && pos.accuracy <= 25.0);
@@ -1049,6 +1150,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ]);
           _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
         });
+
+        _showOrUpdateFloatingBubble();
 
         if (_totalKm >= _lastSpokenMilestoneKm + _voiceIntervalKm) {
           final int steps = (_totalKm / _voiceIntervalKm).floor();
@@ -1101,6 +1204,44 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       );
       _handleIncomingPosition(pos);
     } catch (_) {}
+  }
+
+  // Share Live Location via WhatsApp / SMS / Apps
+  Future<void> _shareLiveLocationNow() async {
+    if (!await _requestAllPermissions()) return;
+    setState(() => _statusMsg = 'Getting live location to share...');
+    double? lat = _lastLat;
+    double? lng = _lastLng;
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+      lat = pos.latitude;
+      lng = pos.longitude;
+    } catch (_) {}
+
+    if (lat != null && lng != null) {
+      final String rName = (_profile['name'] ?? '').toString();
+      final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
+      final String vNo = (_profile['vehicleNo'] ?? '').toString();
+      final String statusLine = _isTracking
+          ? 'Active Ride: ${_totalKm.toStringAsFixed(2)} km (${_fmtHMS(_elapsedSec)})'
+          : 'Current Live Position';
+      final String mapLink = 'https://www.google.com/maps?q=$lat,$lng';
+
+      setState(() => _statusMsg = _isTracking ? t('tracking') : t('ready'));
+      await shareTextMessage(
+        '📍 *Live Location - Journey Tracker*\n'
+        '${rName.isNotEmpty ? '👤 Rider: $rName ($vType${vNo.isNotEmpty ? ' • $vNo' : ''})\n' : ''}'
+        '🚴 $statusLine\n'
+        '🗺 Track here: $mapLink',
+      );
+    } else {
+      setState(() => _statusMsg = 'Could not lock GPS location.');
+    }
   }
 
   Future<void> _showSosBottomSheet() async {
@@ -1396,7 +1537,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               earnings: _earnings,
               trips: _trips,
               activeKm: _isTracking ? _totalKm : 0.0,
-              costPerKm: (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0,
+              costPerKm: _calculatedCostPerKm,
               accentColor: widget.accentColor,
               onAdd: () {
                 _showAddOrEditEarningDialog();
@@ -1420,8 +1561,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   void _showShareReportOptions() {
     final now = DateTime.now();
-    final double costPerKm =
-        (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+    final double costPerKm = _calculatedCostPerKm;
     final String rName = (_profile['name'] ?? 'Rider').toString();
 
     TripData calcPeriod(String period) {
@@ -1509,7 +1649,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                     onPressed: () {
                       Navigator.pop(ctx);
-                      shareShiftReport(
+                      shareTextMessage(
                         '🚴 *Journey Tracker - $period Report*\n'
                         '👤 Rider: ${rName.isEmpty ? 'Rider' : rName}\n'
                         '📍 Distance: ${km.toStringAsFixed(2)} km\n'
@@ -1715,6 +1855,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Future<void> _startJourney({bool isResume = false}) async {
     if (!isResume) {
       if (!await _requestAllPermissions()) return;
+      await _ensureOverlayPermissionPrompt();
       _startTime = DateTime.now();
       _totalKm = 0.0;
       _lastSpokenMilestoneKm = 0.0;
@@ -1738,7 +1879,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _saveActiveSession();
     _broadcastLive();
 
-    // Lock notification so it CANNOT be cleared until Finish is clicked
     await _updateTopStatusNotification(
       title: 'Journey Tracker Active • ${_totalKm.toStringAsFixed(2)} km',
       body: 'Tracking in background • Cannot close until finished',
@@ -1792,6 +1932,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _posSub?.cancel();
     _timer?.cancel();
     await _clearActiveSession();
+    await _hideFloatingBubble();
 
     final endTime = DateTime.now();
     final durSec = _startTime != null
@@ -1829,7 +1970,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     _speakVoice('Journey completed. Total distance $savedKm kilometers.');
 
-    // Unlock notification so user can swipe/clear it now
     await _updateTopStatusNotification(
       title: 'Journey Completed ($savedKm km)',
       body: 'Trip saved • Swipe to clear notification',
@@ -2060,7 +2200,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
         ),
         actions: [
-          // Single clean SOS Icon Button (no duplicate text)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
             child: ElevatedButton(
@@ -2142,8 +2281,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             (_isTracking ? _elapsedSec : 0);
     final chartData = _buildChartData();
 
-    final double costPerKm =
-        (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+    final double costPerKm = _calculatedCostPerKm;
     final double todayFuelCost = _todayTotalKm * costPerKm;
     final double todayCod = _todayCodCash;
     final double todayOnline = _todayOnlineEarning;
@@ -2245,10 +2383,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     SizedBox(
                       height: 52,
-                      width: 56,
+                      width: 52,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: innerColor,
@@ -2270,11 +2408,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 title: t('live_map'),
                                 accentColor: widget.accentColor,
                                 langCode: widget.lang,
+                                onShareLive: _shareLiveLocationNow,
                               ),
                             ),
                           );
                         },
-                        child: const Icon(Icons.visibility_rounded, size: 26),
+                        child: const Icon(Icons.visibility_rounded, size: 24),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    // Live Location Sharing Button
+                    SizedBox(
+                      height: 52,
+                      width: 52,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.withOpacity(0.14),
+                          foregroundColor: Colors.green.shade700,
+                          padding: EdgeInsets.zero,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(
+                                color: Colors.green.shade600, width: 1.5),
+                          ),
+                        ),
+                        onPressed: _shareLiveLocationNow,
+                        child: const Icon(Icons.share_location_rounded,
+                            size: 24),
                       ),
                     ),
                   ],
@@ -2613,8 +2774,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final String emergPhone = (_profile['emergencyPhone'] ?? '').toString();
     final double goalKm =
         (_profile['dailyGoalKm'] as num?)?.toDouble() ?? 50.0;
-    final double costPerKm =
-        (_profile['costPerKm'] as num?)?.toDouble() ?? 2.0;
+    final double mileage =
+        (_profile['mileageKm'] as num?)?.toDouble() ?? 45.0;
+    final double fuelCost =
+        (_profile['fuelOrChargeCost'] as num?)?.toDouble() ?? 105.0;
+    final double costPerKm = _calculatedCostPerKm;
     final double serviceInterval =
         (_profile['serviceIntervalKm'] as num?)?.toDouble() ?? 2000.0;
     final double lastServiceKm =
@@ -2630,6 +2794,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final double servicePct = serviceInterval > 0
         ? (kmSinceService / serviceInterval).clamp(0.0, 1.0)
         : 0.0;
+
+    final bool isEv = isElectricVehicle(vehicleType);
+    final bool isCycle = isNonFuelCycle(vehicleType);
 
     if (!_isEditingProfile && riderName.isNotEmpty) {
       return SingleChildScrollView(
@@ -2710,8 +2877,38 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
+                  if (!isCycle) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: widget.accentColor.withOpacity(0.09),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            isEv
+                                ? 'Range: ${mileage.toStringAsFixed(0)} km / Charge (₹${fuelCost.toStringAsFixed(0)})'
+                                : 'Mileage: ${mileage.toStringAsFixed(1)} km/L (₹${fuelCost.toStringAsFixed(0)}/L)',
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            '₹${costPerKm.toStringAsFixed(2)} / km',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.bold,
+                                color: widget.accentColor),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (emergPhone.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
@@ -2748,7 +2945,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                   fontSize: 12, fontWeight: FontWeight.bold),
                             ),
                             Text(
-                              'Fuel/Charge: ₹${estFuelCost.toStringAsFixed(1)}',
+                              isEv
+                                  ? 'Charge Cost: ₹${estFuelCost.toStringAsFixed(1)}'
+                                  : 'Fuel Cost: ₹${estFuelCost.toStringAsFixed(1)}',
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -2851,6 +3050,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final bool hasPhoto =
         (_profile['photoBase64'] ?? '').toString().isNotEmpty;
+    final double liveMileage = double.tryParse(_mileageCtrl.text.trim()) ?? 0.0;
+    final double liveCost = double.tryParse(_fuelCostCtrl.text.trim()) ?? 0.0;
+    final double livePerKm =
+        (!isCycle && liveMileage > 0) ? (liveCost / liveMileage) : 0.0;
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -2959,8 +3162,21 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   label: Text(v, style: const TextStyle(fontSize: 12)),
                   selected: selected,
                   selectedColor: widget.accentColor.withOpacity(0.25),
-                  onSelected: (_) =>
-                      setState(() => _profile['vehicleType'] = v),
+                  onSelected: (_) {
+                    setState(() {
+                      _profile['vehicleType'] = v;
+                      if (isElectricVehicle(v)) {
+                        _mileageCtrl.text = '60';
+                        _fuelCostCtrl.text = '30';
+                      } else if (isNonFuelCycle(v)) {
+                        _mileageCtrl.text = '0';
+                        _fuelCostCtrl.text = '0';
+                      } else {
+                        _mileageCtrl.text = '45';
+                        _fuelCostCtrl.text = '105';
+                      }
+                    });
+                  },
                 );
               }).toList(),
             ),
@@ -2974,6 +3190,67 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 12),
+
+            // Auto Mileage / Charging Cost Calculator
+            if (!isCycle) ...[
+              Text(
+                isEv
+                    ? 'EV Charging & Range Calculator'
+                    : 'Fuel Mileage & Price Calculator',
+                style: const TextStyle(
+                    fontSize: 12.5, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _mileageCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText:
+                            isEv ? 'KM per Full Charge' : 'Mileage (KM/L)',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: _fuelCostCtrl,
+                      keyboardType: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        prefixText: '₹ ',
+                        labelText:
+                            isEv ? 'Full Charge Cost' : 'Fuel Price / L',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: widget.accentColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Auto Calculated Cost: ₹${livePerKm.toStringAsFixed(2)} per km',
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.bold,
+                      color: widget.accentColor),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+
             const Text('Blood Group (Used in SOS)',
                 style: TextStyle(fontSize: 12, color: Colors.grey)),
             const SizedBox(height: 6),
@@ -3014,24 +3291,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _costKmCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Fuel ₹/KM',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Expanded(
                   child: TextField(
                     controller: _serviceKmCtrl,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
-                      labelText: 'Service KM',
+                      labelText: 'Service Interval (KM)',
                       border: OutlineInputBorder(),
                     ),
                   ),
@@ -3083,6 +3349,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style: const TextStyle(
                         fontSize: 15, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.bubble_chart_rounded,
+                      color: widget.accentColor),
+                  title: Text(t('floating_bubble')),
+                  subtitle:
+                      const Text('Shows mini KM bubble when app is minimized'),
+                  trailing: Switch(
+                    value: _bubbleEnabled,
+                    onChanged: (val) async {
+                      setState(() => _bubbleEnabled = val);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setBool('bubble_enabled', val);
+                      if (val) {
+                        await _ensureOverlayPermissionPrompt();
+                      } else {
+                        await _hideFloatingBubble();
+                      }
+                    },
+                  ),
+                ),
+                const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: Icon(Icons.record_voice_over_rounded,
@@ -3670,7 +3958,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                             Colors.blue),
                         _stat('₹${totalOnline.toStringAsFixed(0)}',
                             'Online Pay', Colors.purple),
-                        _stat('₹${fuelCost.toStringAsFixed(0)}', 'Fuel Cost',
+                        _stat('₹${fuelCost.toStringAsFixed(0)}', 'Fuel/Charge',
                             Colors.orange),
                       ],
                     ),
@@ -3678,7 +3966,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Net Profit (After Fuel):',
+                        const Text('Net Profit (After Cost):',
                             style: TextStyle(
                                 fontSize: 14, fontWeight: FontWeight.bold)),
                         Text(
@@ -3772,7 +4060,6 @@ class _CashbookScreenState extends State<_CashbookScreen> {
   }
 }
 
-// Fast Parallel Nearby Finder + OSRM Actual Road Distance + Hospital + Map Language
 class _NearbyTabView extends StatefulWidget {
   final Color accentColor;
   final bool isDark;
@@ -3929,7 +4216,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -3967,7 +4254,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
               'lat': pLat,
               'lng': pLng,
               'straightMeters': straightM,
-              'roadMeters': straightM * 1.28, // Initial road estimate
+              'roadMeters': straightM * 1.28,
             });
           }
         }
@@ -3989,7 +4276,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -4017,7 +4304,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     return found;
   }
 
-  // Batch fetch exact road driving distances using free OSRM Table API
   Future<void> _enrichWithRealRoadDistances(List<TripData> places) async {
     if (places.isEmpty || _userLat == null || _userLng == null) return;
     try {
@@ -4034,7 +4320,8 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
         final TripData data = jsonDecode(body);
-        if (data['distances'] is List && (data['distances'] as List).isNotEmpty) {
+        if (data['distances'] is List &&
+            (data['distances'] as List).isNotEmpty) {
           final List row = (data['distances'] as List).first as List;
           for (int i = 0; i < places.length; i++) {
             if (i + 1 < row.length && row[i + 1] != null) {
@@ -4088,7 +4375,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     final cat = _activeCat;
     final query = _buildOverpassQuery(catId, _userLat!, _userLng!);
 
-    // Run Overpass + Nominatim in parallel so results appear fast & never empty
     final results = await Future.wait([
       _queryOverpassFast('https://overpass-api.de/api/interpreter', query, cat),
       _queryNominatimFast(cat['search'].toString(), cat['label'].toString()),
@@ -4246,7 +4532,6 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       );
     }
 
-    // Google Maps tiles dynamically localized to selected App Language (hl=)
     final String googleTileUrl =
         'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}';
     const String streetTileUrl =
@@ -4640,7 +4925,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.1');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.0');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -5038,11 +5323,13 @@ double _calcBearing(LatLng start, LatLng end) {
   return math.atan2(y, x);
 }
 
+// Live Map Screen with Compass Heading Rotation (Google Maps Navigation Style) + Share Live Button
 class LiveMapScreen extends StatefulWidget {
   final ValueNotifier<TripData> liveNotifier;
   final String title;
   final Color accentColor;
   final String langCode;
+  final VoidCallback onShareLive;
 
   const LiveMapScreen({
     super.key,
@@ -5050,6 +5337,7 @@ class LiveMapScreen extends StatefulWidget {
     required this.title,
     required this.accentColor,
     required this.langCode,
+    required this.onShareLive,
   });
 
   @override
@@ -5059,11 +5347,45 @@ class LiveMapScreen extends StatefulWidget {
 class _LiveMapScreenState extends State<LiveMapScreen> {
   final MapController _mapCtrl = MapController();
   double _rotation = 0.0;
+  double _deviceHeadingDeg = 0.0;
+  bool _followPhoneHeading = true;
+  StreamSubscription<CompassEvent>? _compassSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _compassSub = FlutterCompass.events?.listen((CompassEvent event) {
+      if (event.heading != null && mounted) {
+        setState(() => _deviceHeadingDeg = event.heading!);
+        if (_followPhoneHeading) {
+          try {
+            _mapCtrl.rotate(-_deviceHeadingDeg);
+            _rotation = -_deviceHeadingDeg;
+          } catch (_) {}
+        }
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _compassSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: 'Share Live Location',
+            icon: const Icon(Icons.share_location_rounded, color: Colors.green),
+            onPressed: widget.onShareLive,
+          ),
+        ],
+      ),
       body: ValueListenableBuilder<TripData>(
         valueListenable: widget.liveNotifier,
         builder: (context, data, _) {
@@ -5128,18 +5450,27 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
             ),
           );
 
-          final double angle = points.length >= 2
-              ? _calcBearing(points[points.length - 2], points.last)
-              : 0.0;
+          // Arrow rotates smoothly with phone compass heading
+          final double arrowRad = _deviceHeadingDeg * math.pi / 180;
           markers.add(
             Marker(
               point: points.last,
-              width: 42,
-              height: 42,
+              width: 46,
+              height: 46,
               child: Transform.rotate(
-                angle: angle,
-                child: const Icon(Icons.navigation,
-                    color: kArrowColor, size: 36),
+                angle: arrowRad,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withOpacity(0.3), blurRadius: 5)
+                    ],
+                  ),
+                  child: const Icon(Icons.navigation_rounded,
+                      color: kArrowColor, size: 32),
+                ),
               ),
             ),
           );
@@ -5157,8 +5488,11 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                       mapController: _mapCtrl,
                       options: MapOptions(
                         initialCenter: points.last,
-                        initialZoom: 16.0,
-                        onPositionChanged: (pos, _) {
+                        initialZoom: 16.5,
+                        onPositionChanged: (pos, hasGesture) {
+                          if (hasGesture && _followPhoneHeading) {
+                            setState(() => _followPhoneHeading = false);
+                          }
                           if (_rotation != _mapCtrl.camera.rotation) {
                             setState(() => _rotation = _mapCtrl.camera.rotation);
                           }
@@ -5184,10 +5518,35 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                     Positioned(
                       top: 14,
                       right: 14,
-                      child: _buildCompassButton(_rotation, () {
-                        _mapCtrl.rotate(0.0);
-                        setState(() => _rotation = 0.0);
-                      }),
+                      child: Column(
+                        children: [
+                          _buildCompassButton(_rotation, () {
+                            setState(() => _followPhoneHeading = false);
+                            _mapCtrl.rotate(0.0);
+                            setState(() => _rotation = 0.0);
+                          }),
+                          const SizedBox(height: 8),
+                          FloatingActionButton.small(
+                            heroTag: 'headingLockBtn',
+                            tooltip: 'Follow Phone Direction',
+                            backgroundColor: _followPhoneHeading
+                                ? widget.accentColor
+                                : Colors.white,
+                            foregroundColor: _followPhoneHeading
+                                ? Colors.white
+                                : Colors.black87,
+                            onPressed: () {
+                              setState(() =>
+                                  _followPhoneHeading = !_followPhoneHeading);
+                              if (_followPhoneHeading) {
+                                _mapCtrl.move(points.last, 16.5);
+                                _mapCtrl.rotate(-_deviceHeadingDeg);
+                              }
+                            },
+                            child: const Icon(Icons.explore_rounded),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
