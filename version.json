@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.2.3",
+  "latest_version": "2.2.4",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Full Dynamic Theme Colors + Default Brand Reset Button",
-    "In-App Interactive Map Pin Picker for Room / Home Location",
-    "Language-Synced Voice Alerts (Bengali/Hindi/English), Theme-Colored Bubble & Share App"
+    "Instant In-App Theme Color & Language Switching (No App Restart Needed)",
+    "Natural Normal-Speed Google Voice Alerts across Languages",
+    "Interactive Home/Room Map Pin Picker & Share App Option"
   ]
 }
