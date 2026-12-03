@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.2.2",
+  "latest_version": "2.2.3",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Official Midnight Navy, Royal Blue & Golden Yellow Brand Theme",
-    "Animated Brand Splash Screen with Journey Tracker Logo",
-    "GPS Location-Named Weather Card with Manual Refresh Button"
+    "Full Dynamic Theme Colors + Default Brand Reset Button",
+    "In-App Interactive Map Pin Picker for Room / Home Location",
+    "Language-Synced Voice Alerts (Bengali/Hindi/English), Theme-Colored Bubble & Share App"
   ]
 }
