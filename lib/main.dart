@@ -16,16 +16,19 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:permission_handler/permission_handler.dart' hide ServiceStatus;
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.2';
+const String kCurrentVersion = '2.2.3';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
+const String kDirectApkDownloadUrl =
+    'https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk';
 const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
@@ -246,6 +249,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'all_in_maps': 'All in Maps',
     'away_home': 'Away from Home',
     'go_home': 'Go Home',
+    'share_app_title': 'Share This App',
+    'copy_link': 'Copy Link',
+    'share_via': 'Share App',
   },
   'bn': {
     'name': 'বাংলা',
@@ -307,6 +313,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'all_in_maps': 'সব ম্যাপে দেখুন',
     'away_home': 'বাড়ি থেকে দূরত্ব',
     'go_home': 'বাড়ি ফিরুন',
+    'share_app_title': 'অ্যাপটি শেয়ার করুন',
+    'copy_link': 'লিংক কপি',
+    'share_via': 'শেয়ার করুন',
   },
   'hi': {
     'name': 'हिन्दी',
@@ -369,6 +378,9 @@ const Map<String, Map<String, String>> kTranslations = {
     'all_in_maps': 'सभी मैप में देखें',
     'away_home': 'घर से दूरी',
     'go_home': 'घर जाएं',
+    'share_app_title': 'ऐप शेयर करें',
+    'copy_link': 'लिंक कॉपी',
+    'share_via': 'शेयर करें',
   },
   'mr': {'name': 'मराठी'},
   'te': {'name': 'తెలుగు'},
@@ -379,20 +391,16 @@ const Map<String, Map<String, String>> kTranslations = {
   'pa': {'name': 'ਪੰਜਾਬੀ'},
 };
 
-// Default Brand Golden Yellow first, followed by other curated accents
 const List<Color> kAccentColors = [
-  Color(0xFFFFD21F), // Official Brand Golden Yellow
-  Color(0xFFFF9700), // Official Brand Vibrant Orange
-  Color(0xFF0284C7), // Ocean Sky Blue
-  Color(0xFF0D9488), // Emerald Teal
-  Color(0xFF16A34A), // Forest Green
-  Color(0xFFE11D48), // Crimson Rose
-  Color(0xFF7C3AED), // Royal Amethyst
-  Color(0xFF38BDF8), // Electric Cyan
+  Color(0xFFFFD21F), // 0: Official Brand Golden Yellow (Default)
+  Color(0xFFFF9700), // 1: Vibrant Orange
+  Color(0xFF0284C7), // 2: Ocean Sky Blue
+  Color(0xFF0D9488), // 3: Emerald Teal
+  Color(0xFF16A34A), // 4: Forest Green
+  Color(0xFFE11D48), // 5: Crimson Rose
+  Color(0xFF7C3AED), // 6: Royal Amethyst
+  Color(0xFF38BDF8), // 7: Electric Cyan
 ];
-
-const Color kRouteLineColor = Color(0xFFFF9700); // Brand Vibrant Orange
-const Color kArrowColor = Color(0xFFFFD21F); // Brand Golden Yellow
 
 class JourneyTrackerApp extends StatefulWidget {
   const JourneyTrackerApp({super.key});
@@ -402,7 +410,6 @@ class JourneyTrackerApp extends StatefulWidget {
 }
 
 class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
-  // Default to Brand Midnight Navy Dark Mode
   ThemeMode _themeMode = ThemeMode.dark;
   int _colorIndex = 0;
   String _lang = 'en';
@@ -438,6 +445,16 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
     await prefs.setInt('accent_idx_v2', idx);
   }
 
+  Future<void> _resetToOfficialBrandTheme() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _themeMode = ThemeMode.dark;
+      _colorIndex = 0;
+    });
+    await prefs.setString('theme_mode_v2', 'dark');
+    await prefs.setInt('accent_idx_v2', 0);
+  }
+
   Future<void> _setLang(String code) async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _lang = code);
@@ -447,6 +464,10 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
   @override
   Widget build(BuildContext context) {
     final accent = kAccentColors[_colorIndex];
+    final Color onAccent = accent.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Journey Tracker',
@@ -454,8 +475,12 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        colorScheme:
-            ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: accent,
+          primary: accent,
+          onPrimary: onAccent,
+          brightness: Brightness.light,
+        ),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
         cardColor: Colors.white,
       ),
@@ -464,8 +489,8 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
         brightness: Brightness.dark,
         colorScheme: ColorScheme.dark(
           primary: accent,
-          onPrimary: kBrandMidnightNavy,
-          secondary: kBrandVibrantOrange,
+          onPrimary: onAccent,
+          secondary: accent,
           surface: kBrandDeepRoyalBlue,
           onSurface: kBrandPureWhite,
           outline: kBrandNavBlue,
@@ -488,6 +513,7 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
           themeMode: _themeMode,
           onToggleTheme: _toggleTheme,
           onSelectColor: _setColor,
+          onResetBrandTheme: _resetToOfficialBrandTheme,
           onSelectLang: _setLang,
         ),
       ),
@@ -495,7 +521,7 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
   }
 }
 
-// Premium Brand Animated Splash Screen
+// 6.5 Second Animated Splash Screen
 class AnimatedSplashScreen extends StatefulWidget {
   final Color accentColor;
   final Widget nextScreen;
@@ -523,11 +549,11 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
     super.initState();
     _entryCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1100),
+      duration: const Duration(milliseconds: 1400),
     );
     _pulseCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1500),
     )..repeat(reverse: true);
 
     _scaleAnim = CurvedAnimation(
@@ -548,11 +574,12 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
     _entryCtrl.forward();
 
-    Timer(const Duration(milliseconds: 2400), () {
+    // 6.5 Seconds Duration
+    Timer(const Duration(milliseconds: 6500), () {
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
-            transitionDuration: const Duration(milliseconds: 550),
+            transitionDuration: const Duration(milliseconds: 600),
             pageBuilder: (_, __, ___) => widget.nextScreen,
             transitionsBuilder: (_, anim, __, child) =>
                 FadeTransition(opacity: anim, child: child),
@@ -590,28 +617,27 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Spacer(flex: 3),
-              // Animated Golden Pulse Glow + App Logo
               AnimatedBuilder(
                 animation: _pulseCtrl,
                 builder: (_, child) {
-                  final glowSpread = 6.0 + (_pulseCtrl.value * 14.0);
+                  final glowSpread = 8.0 + (_pulseCtrl.value * 16.0);
                   return ScaleTransition(
                     scale: _scaleAnim,
                     child: Container(
-                      width: 148,
-                      height: 148,
+                      width: 156,
+                      height: 156,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: kBrandMidnightNavy,
                         border: Border.all(
-                          color: kBrandGoldenYellow,
+                          color: widget.accentColor,
                           width: 3,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: kBrandGoldenYellow.withOpacity(0.32),
-                            blurRadius: 24 + glowSpread,
-                            spreadRadius: glowSpread * 0.3,
+                            color: widget.accentColor.withOpacity(0.35),
+                            blurRadius: 26 + glowSpread,
+                            spreadRadius: glowSpread * 0.35,
                           ),
                         ],
                       ),
@@ -619,10 +645,10 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                         child: Image.asset(
                           'app_icon.png',
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => const Icon(
+                          errorBuilder: (_, __, ___) => Icon(
                             Icons.navigation_rounded,
-                            size: 72,
-                            color: kBrandGoldenYellow,
+                            size: 76,
+                            color: widget.accentColor,
                           ),
                         ),
                       ),
@@ -630,9 +656,8 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                   );
                 },
               ),
-              const SizedBox(height: 26),
+              const SizedBox(height: 28),
 
-              // Animated Brand Title with Signature Gradient
               FadeTransition(
                 opacity: _fadeAnim,
                 child: SlideTransition(
@@ -642,7 +667,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                       const Text(
                         'Journey',
                         style: TextStyle(
-                          fontSize: 34,
+                          fontSize: 36,
                           fontWeight: FontWeight.w900,
                           color: kBrandPureWhite,
                           letterSpacing: 1.2,
@@ -660,18 +685,18 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                         child: const Text(
                           'Tracker',
                           style: TextStyle(
-                            fontSize: 30,
+                            fontSize: 32,
                             fontWeight: FontWeight.w800,
                             color: kBrandPureWhite,
                             letterSpacing: 1.8,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       const Text(
                         'SMART RIDER GPS & ROUTE ANALYTICS',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                           color: kBrandIceBlue,
                           letterSpacing: 1.6,
@@ -683,18 +708,17 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
               ),
               const Spacer(flex: 2),
 
-              // Signature Gradient Loading Bar
               FadeTransition(
                 opacity: _fadeAnim,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 64),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
-                    child: const LinearProgressIndicator(
+                    child: LinearProgressIndicator(
                       minHeight: 4,
                       backgroundColor: kBrandNavBlue,
                       valueColor:
-                          AlwaysStoppedAnimation<Color>(kBrandGoldenYellow),
+                          AlwaysStoppedAnimation<Color>(widget.accentColor),
                     ),
                   ),
                 ),
@@ -703,7 +727,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
               const Text(
                 kAppVersion,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   color: kBrandInactiveNav,
                   fontWeight: FontWeight.w500,
                 ),
@@ -724,6 +748,7 @@ class MainShell extends StatefulWidget {
   final ThemeMode themeMode;
   final Function(Brightness) onToggleTheme;
   final Function(int) onSelectColor;
+  final VoidCallback onResetBrandTheme;
   final Function(String) onSelectLang;
 
   const MainShell({
@@ -734,6 +759,7 @@ class MainShell extends StatefulWidget {
     required this.themeMode,
     required this.onToggleTheme,
     required this.onSelectColor,
+    required this.onResetBrandTheme,
     required this.onSelectLang,
   });
 
@@ -773,7 +799,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   };
 
   bool _isEditingProfile = true;
-  bool _isSavingHome = false;
   bool _bubbleEnabled = true;
   bool _voiceAlertsEnabled = true;
   double _voiceIntervalKm = 1.0;
@@ -840,6 +865,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   Color _btnFg(Color bg) =>
       bg.computeLuminance() > 0.45 ? kBrandMidnightNavy : kBrandPureWhite;
+
+  // Color of the Floating Bubble: Official Brand Navy when default (index 0), or matches chosen Theme Color!
+  Color get _effectiveBubbleColor =>
+      widget.colorIndex == 0 ? kBrandMidnightNavy : widget.accentColor;
 
   double get _calculatedCostPerKm {
     final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
@@ -912,7 +941,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final String label = '${_totalKm.toStringAsFixed(2)}\nkm';
         await _bubbleChannel.invokeMethod('showBubble', {
           'text': label,
-          'color': _colorToHex(kBrandMidnightNavy),
+          'color': _colorToHex(_effectiveBubbleColor),
         });
       }
     } catch (_) {}
@@ -959,7 +988,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Fetch Weather + Reverse Geocode Location Name (Manual & Auto GPS)
   Future<void> _refreshWeatherAndHomeDistance(
       {bool forceNewGps = false}) async {
     if (mounted) setState(() => _weatherLoading = true);
@@ -986,7 +1014,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       return;
     }
 
-    // Parallel fetch: Weather forecast + Area/City Name
     await Future.wait([
       _fetchWeatherData(lat, lng),
       _fetchWeatherPlaceName(lat, lng),
@@ -1045,7 +1072,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -1126,39 +1153,64 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  Future<void> _setCurrentLocationAsHome() async {
+  // Open Interactive In-App Map Pin Picker for Room / Home Location
+  Future<void> _openInteractiveHomePicker() async {
     if (!await _requestAllPermissions()) return;
-    setState(() => _isSavingHome = true);
-    try {
-      final pos = await _getAccurateParkingPosition();
+
+    double initLat = (_profile['homeLat'] as num?)?.toDouble() ??
+        _lastLat ??
+        22.5726;
+    double initLng = (_profile['homeLng'] as num?)?.toDouble() ??
+        _lastLng ??
+        88.3639;
+
+    if (_profile['homeLat'] == null && _lastLat == null) {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 6),
+          ),
+        );
+        initLat = pos.latitude;
+        initLng = pos.longitude;
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    final LatLng? picked = await Navigator.push<LatLng>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _HomeMapPickerScreen(
+          initialPos: LatLng(initLat, initLng),
+          accentColor: widget.accentColor,
+          langCode: widget.lang,
+        ),
+      ),
+    );
+
+    if (picked != null) {
       setState(() {
-        _profile['homeLat'] = pos.latitude;
-        _profile['homeLng'] = pos.longitude;
+        _profile['homeLat'] = picked.latitude;
+        _profile['homeLng'] = picked.longitude;
         _profile['homeLabel'] = _homeLabelCtrl.text.trim().isEmpty
             ? 'My Room / Home'
             : _homeLabelCtrl.text.trim();
-        _awayFromHomeRoadKm = 0.0;
       });
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_profileKey, jsonEncode(_profile));
       await _writeDeviceBackup();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-                'Home / Room location saved (${pos.accuracy.round()}m accuracy)!'),
-          ),
-        );
+      if (_lastLat != null && _lastLng != null) {
+        await _updateShortestRoadDistanceToHome(_lastLat!, _lastLng!);
+      } else {
+        await _refreshWeatherAndHomeDistance(forceNewGps: true);
       }
-    } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Could not lock GPS for Home location.')),
+              content: Text('Home / Room pin location saved successfully!')),
         );
       }
-    } finally {
-      if (mounted) setState(() => _isSavingHome = false);
     }
   }
 
@@ -1175,9 +1227,45 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _selectedVoiceName = prefs.getString('voice_name') ?? '';
     _bubbleEnabled = prefs.getBool('bubble_enabled') ?? true;
 
+    await _configureTtsForLanguage(widget.lang);
+
+    await _updateTopStatusNotification(
+      title: 'Journey Tracker Ready',
+      body: 'Tap Start when you begin your ride',
+      lockedOngoing: false,
+    );
+  }
+
+  String _ttsLocaleForLang(String code) {
+    switch (code) {
+      case 'bn':
+        return 'bn-IN';
+      case 'hi':
+        return 'hi-IN';
+      case 'mr':
+        return 'mr-IN';
+      case 'te':
+        return 'te-IN';
+      case 'ta':
+        return 'ta-IN';
+      case 'gu':
+        return 'gu-IN';
+      case 'kn':
+        return 'kn-IN';
+      case 'ml':
+        return 'ml-IN';
+      case 'pa':
+        return 'pa-IN';
+      default:
+        return 'en-IN';
+    }
+  }
+
+  Future<void> _configureTtsForLanguage(String langCode) async {
     try {
       await _tts.setEngine('com.google.android.tts');
-      await _tts.setLanguage('en-IN');
+      final String targetLocale = _ttsLocaleForLang(langCode);
+      await _tts.setLanguage(targetLocale);
       await _tts.setSpeechRate(0.95);
       await _tts.setPitch(1.04);
       await _tts.setVolume(1.0);
@@ -1203,9 +1291,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           }
         }
         if (mounted) {
-          setState(() => _availableVoices = filtered.take(12).toList());
+          setState(() => _availableVoices = filtered.take(15).toList());
         }
-        if (_selectedVoiceName.isNotEmpty) {
+
+        // Auto-select voice matching current app language
+        final langPrefix = targetLocale.split('-').first.toLowerCase();
+        final matchingLangVoices = _availableVoices
+            .where((v) =>
+                v['locale'].toString().toLowerCase().startsWith(langPrefix))
+            .toList();
+
+        if (matchingLangVoices.isNotEmpty) {
+          await _tts.setVoice({
+            'name': matchingLangVoices.first['name'],
+            'locale': matchingLangVoices.first['locale'],
+          });
+          if (mounted) {
+            setState(() =>
+                _selectedVoiceName = matchingLangVoices.first['name'].toString());
+          }
+        } else if (_selectedVoiceName.isNotEmpty) {
           final match = _availableVoices
               .where((e) => e['name'] == _selectedVoiceName)
               .toList();
@@ -1218,12 +1323,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         }
       }
     } catch (_) {}
-
-    await _updateTopStatusNotification(
-      title: 'Journey Tracker Ready',
-      body: 'Tap Start when you begin your ride',
-      lockedOngoing: false,
-    );
   }
 
   Future<void> _updateTopStatusNotification({
@@ -1253,10 +1352,50 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!_voiceAlertsEnabled) return;
     try {
       await _tts.stop();
+      await _tts.setLanguage(_ttsLocaleForLang(widget.lang));
       await _tts.setSpeechRate(0.95);
       await _tts.setPitch(1.04);
       await _tts.speak(text);
     } catch (_) {}
+  }
+
+  // Localized Voice Phrases (English / Bengali / Hindi)
+  String _voicePhraseStart() {
+    if (widget.lang == 'bn') return 'যাত্রা শুরু হয়েছে। সাবধানে গাড়ি চালান।';
+    if (widget.lang == 'hi') return 'यात्रा शुरू हो गई है। सुरक्षित ड्राइव करें।';
+    return 'Journey started. Drive safely.';
+  }
+
+  String _voicePhraseMilestone(String kmStr) {
+    if (widget.lang == 'bn') return '$kmStr কিলোমিটার দূরত্ব সম্পূর্ণ হয়েছে।';
+    if (widget.lang == 'hi') return '$kmStr किलोमीटर की दूरी पूरी हो गई है।';
+    return 'Distance covered: $kmStr kilometers.';
+  }
+
+  String _voicePhraseOverspeed(int spd) {
+    if (widget.lang == 'bn') {
+      return 'ওভার স্পিড সতর্কতা! আপনার গতি ঘণ্টায় $spd কিলোমিটার।';
+    }
+    if (widget.lang == 'hi') {
+      return 'ओवर स्पीड चेतावनी! आपकी गति $spd किलोमीटर प्रति घंटा है।';
+    }
+    return 'Over speed warning! You are riding at $spd kilometers per hour.';
+  }
+
+  String _voicePhraseParking() {
+    if (widget.lang == 'bn') return 'পার্কিং লোকেশন সেভ করা হয়েছে।';
+    if (widget.lang == 'hi') return 'पार्किंग लोकेशन सेव हो गई है।';
+    return 'Parking location saved.';
+  }
+
+  String _voicePhraseFinish(double km) {
+    if (widget.lang == 'bn') {
+      return 'যাত্রা শেষ হয়েছে। মোট দূরত্ব $km কিলোমিটার।';
+    }
+    if (widget.lang == 'hi') {
+      return 'यात्रा समाप्त हो गई है। कुल दूरी $km किलोमीटर।';
+    }
+    return 'Journey completed. Total distance $km kilometers.';
   }
 
   void _syncProfileControllers() {
@@ -1656,8 +1795,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       if (_lastOverspeedAlert == null ||
           now.difference(_lastOverspeedAlert!).inSeconds >= 20) {
         _lastOverspeedAlert = now;
-        _speakVoice(
-            'Over speed warning! You are riding at ${speedKmh.round()} kilometers per hour.');
+        _speakVoice(_voicePhraseOverspeed(speedKmh.round()));
       }
     }
 
@@ -1704,7 +1842,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           final String distLabel = _lastSpokenMilestoneKm % 1 == 0
               ? _lastSpokenMilestoneKm.toInt().toString()
               : _lastSpokenMilestoneKm.toStringAsFixed(1);
-          _speakVoice('Distance covered: $distLabel kilometers.');
+          _speakVoice(_voicePhraseMilestone(distLabel));
         }
 
         _saveActiveSession();
@@ -1805,6 +1943,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         lastLat: _lastLat,
         lastLng: _lastLng,
         profile: _profile,
+        accentColor: widget.accentColor,
       ),
     );
   }
@@ -1872,7 +2011,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _statusMsg = 'Parking marked (${pos.accuracy.round()}m accuracy)';
       });
       await _saveParkingSpots();
-      _speakVoice('Parking location saved.');
+      _speakVoice(_voicePhraseParking());
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1896,8 +2035,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         children: [
           CircleAvatar(
               radius: 22,
-              backgroundColor: kBrandGoldenYellow,
-              child: Icon(icon, color: kBrandMidnightNavy)),
+              backgroundColor: widget.accentColor,
+              child: Icon(icon, color: _btnFg(widget.accentColor))),
           const SizedBox(height: 4),
           Text(lbl,
               style:
@@ -1941,9 +2080,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: kBrandGoldenYellow,
+                              backgroundColor: widget.accentColor,
                               child: Icon(getParkingIcon(spot['type']),
-                                  color: kBrandMidnightNavy, size: 20),
+                                  color: _btnFg(widget.accentColor), size: 20),
                             ),
                             title: Text('Parking #$parkNumber (${spot['time']})',
                                 style: const TextStyle(
@@ -1998,8 +2137,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: Row(
           children: [
-            const Icon(Icons.account_balance_wallet_rounded,
-                color: Colors.green),
+            Icon(Icons.account_balance_wallet_rounded,
+                color: widget.accentColor),
             const SizedBox(width: 8),
             Text(existing == null ? 'Add Earning' : 'Edit Earning'),
           ],
@@ -2041,8 +2180,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: kBrandGoldenYellow,
-                foregroundColor: kBrandMidnightNavy),
+                backgroundColor: widget.accentColor,
+                foregroundColor: _btnFg(widget.accentColor)),
             onPressed: () async {
               final double cod = double.tryParse(codCtrl.text.trim()) ?? 0.0;
               final double onl =
@@ -2224,11 +2363,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Row(
+        title: Row(
           children: [
-            Icon(Icons.coffee_rounded, color: kBrandGoldenYellow),
-            SizedBox(width: 8),
-            Text('Support Developer'),
+            Icon(Icons.coffee_rounded, color: widget.accentColor),
+            const SizedBox(width: 8),
+            const Text('Support Developer'),
           ],
         ),
         content: Column(
@@ -2264,8 +2403,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-                backgroundColor: kBrandGoldenYellow,
-                foregroundColor: kBrandMidnightNavy),
+                backgroundColor: widget.accentColor,
+                foregroundColor: _btnFg(widget.accentColor)),
             onPressed: () {
               final amt = amountCtrl.text.trim();
               if (amt.isNotEmpty) {
@@ -2419,7 +2558,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _stops = [];
       _tripParkings = [];
       _elapsedSec = 0;
-      _speakVoice('Journey started. Drive safely.');
+      _speakVoice(_voicePhraseStart());
     }
 
     setState(() {
@@ -2525,7 +2664,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _broadcastLive();
     await _saveTrips();
 
-    _speakVoice('Journey completed. Total distance $savedKm kilometers.');
+    _speakVoice(_voicePhraseFinish(savedKm));
 
     await _updateTopStatusNotification(
       title: 'Journey Completed ($savedKm km)',
@@ -2878,7 +3017,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
-          // Weather Card (with Location Name + Manual Refresh Button) & Away From Home Tracker
+          // Weather Card (with Location Name + Manual Refresh) & Away From Home Tracker
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -2907,7 +3046,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 : Icons.wb_sunny_rounded,
                             color: _rainProbPct >= 40
                                 ? Colors.lightBlueAccent
-                                : kBrandGoldenYellow,
+                                : widget.accentColor,
                             size: 22,
                           ),
                           const SizedBox(width: 8),
@@ -2949,21 +3088,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         decoration: BoxDecoration(
                           color: _rainProbPct >= 40
                               ? Colors.blue.withOpacity(0.2)
-                              : kBrandGoldenYellow.withOpacity(0.16),
+                              : widget.accentColor.withOpacity(0.16),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          _rainProbPct >= 40
-                              ? 'Rain: $_rainProbPct%'
-                              : 'Rain: $_rainProbPct%',
+                          'Rain: $_rainProbPct%',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
                             color: _rainProbPct >= 40
                                 ? Colors.lightBlueAccent
-                                : (isDark
-                                    ? kBrandGoldenYellow
-                                    : Colors.amber.shade900),
+                                : widget.accentColor,
                           ),
                         ),
                       ),
@@ -3100,7 +3235,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark
+                                  color: widget.colorIndex == 0
                                       ? kBrandVibrantOrange
                                       : widget.accentColor),
                             ),
@@ -3128,9 +3263,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: isDark
-                                      ? kBrandGoldenYellow
-                                      : widget.accentColor),
+                                  color: widget.accentColor),
                             ),
                           ],
                         ),
@@ -3160,7 +3293,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       _miniSpeedItem(
                         '${_maxSpeedKmh.toStringAsFixed(0)} km/h',
                         'Max Speed',
-                        kBrandVibrantOrange,
+                        widget.colorIndex == 0
+                            ? kBrandVibrantOrange
+                            : widget.accentColor,
                       ),
                       _miniSpeedItem(
                         '${_avgSpeedKmh.toStringAsFixed(1)} km/h',
@@ -3265,15 +3400,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       width: 50,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor:
-                              kBrandVibrantOrange.withOpacity(0.16),
-                          foregroundColor: kBrandVibrantOrange,
+                          backgroundColor: widget.accentColor.withOpacity(0.16),
+                          foregroundColor: widget.accentColor,
                           padding: EdgeInsets.zero,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: const BorderSide(
-                                color: kBrandVibrantOrange, width: 1.5),
+                            side: BorderSide(
+                                color: widget.accentColor, width: 1.5),
                           ),
                         ),
                         onPressed: _shareLiveLocationNow,
@@ -3317,8 +3451,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _isMarkingParking ? null : _markParking,
-                    icon: const Icon(Icons.local_parking,
-                        size: 18, color: kBrandGoldenYellow),
+                    icon: Icon(Icons.local_parking,
+                        size: 18, color: widget.accentColor),
                     label: Text(_isMarkingParking ? '...' : t('mark_park'),
                         style: const TextStyle(fontSize: 12)),
                   ),
@@ -3540,6 +3674,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   ...filtered.map((item) {
                     final dateStr = DateFormat('dd MMM yyyy')
                         .format(DateTime.parse(item['dateISO']));
+                    final Color distCol = widget.colorIndex == 0
+                        ? kBrandVibrantOrange
+                        : widget.accentColor;
                     return GestureDetector(
                       onTap: () {
                         Navigator.push(
@@ -3563,8 +3700,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           color: innerColor,
                           borderRadius: BorderRadius.circular(12),
                           border: Border(
-                              left: BorderSide(
-                                  color: kBrandVibrantOrange, width: 4)),
+                              left: BorderSide(color: distCol, width: 4)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3606,10 +3742,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text('${item['distanceKm']} km',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: kBrandVibrantOrange)),
+                                        color: distCol)),
                                 const SizedBox(height: 6),
                                 GestureDetector(
                                   onTap: () => _deleteTrip(item['id']),
@@ -3895,12 +4031,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
                           Icon(Icons.build_circle_rounded,
-                              color: kBrandVibrantOrange, size: 20),
-                          SizedBox(width: 6),
-                          Text('Vehicle Service Tracker',
+                              color: widget.accentColor, size: 20),
+                          const SizedBox(width: 6),
+                          const Text('Vehicle Service Tracker',
                               style: TextStyle(
                                   fontSize: 14, fontWeight: FontWeight.bold)),
                         ],
@@ -3934,7 +4070,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       backgroundColor: kBrandNavBlue,
                       color: servicePct >= 0.9
                           ? Colors.redAccent
-                          : kBrandVibrantOrange,
+                          : widget.accentColor,
                     ),
                   ),
                   if (servicePct >= 0.9)
@@ -4038,6 +4174,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
 
+            // In-App Map Pin Picker for Room / Home Location
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -4048,7 +4185,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Room / Home Location (For Live Distance)',
+                  const Text('Room / Home Location (Map Pin & GPS)',
                       style: TextStyle(
                           fontSize: 12.5, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
@@ -4060,6 +4197,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  if (_hasSavedHome) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Saved Coordinates: ${(_profile['homeLat'] as num).toStringAsFixed(5)}, ${(_profile['homeLng'] as num).toStringAsFixed(5)}',
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: widget.accentColor,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -4068,15 +4215,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         backgroundColor: widget.accentColor,
                         foregroundColor: _btnFg(widget.accentColor),
                       ),
-                      onPressed:
-                          _isSavingHome ? null : _setCurrentLocationAsHome,
-                      icon: const Icon(Icons.my_location_rounded, size: 18),
+                      onPressed: _openInteractiveHomePicker,
+                      icon: const Icon(Icons.edit_location_alt_rounded,
+                          size: 18),
                       label: Text(
-                        _isSavingHome
-                            ? 'Locking GPS...'
-                            : (_hasSavedHome
-                                ? 'Update Current Location as Home/Room'
-                                : 'Set Current Location as Home/Room'),
+                        _hasSavedHome
+                            ? 'Adjust Home/Room Pin on Map'
+                            : 'Select Home/Room Location on Map',
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -4328,7 +4473,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       color: widget.accentColor),
                   title: Text(t('floating_bubble')),
                   subtitle: const Text(
-                      'Drag bubble to X to hide; re-appears when app opens'),
+                      'Matches active theme color • Drag to X to hide'),
                   trailing: Switch(
                     value: _bubbleEnabled,
                     onChanged: (val) async {
@@ -4357,7 +4502,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       setState(() => _voiceAlertsEnabled = val);
                       final prefs = await SharedPreferences.getInstance();
                       await prefs.setBool('voice_alerts', val);
-                      if (val) _speakVoice('Voice alerts enabled.');
+                      if (val) _speakVoice(_voicePhraseStart());
                     },
                   ),
                 ),
@@ -4410,7 +4555,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             final int idx = _availableVoices.indexOf(v) + 1;
                             return DropdownMenuItem(
                               value: v['name'].toString(),
-                              child: Text('Google Voice $idx ($loc)',
+                              child: Text('Voice $idx ($loc)',
                                   style: const TextStyle(fontSize: 12)),
                             );
                           }).toList(),
@@ -4426,7 +4571,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 'name': match['name'],
                                 'locale': match['locale'],
                               });
-                              _speakVoice('Voice updated successfully.');
+                              _speakVoice(_voicePhraseMilestone('1'));
                             }
                           },
                         ),
@@ -4435,7 +4580,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         icon: Icon(Icons.volume_up_rounded,
                             color: widget.accentColor),
                         onPressed: () =>
-                            _speakVoice('Distance covered: 1 kilometer.'),
+                            _speakVoice(_voicePhraseMilestone('1')),
                       ),
                     ],
                   ),
@@ -4456,9 +4601,30 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ),
                 const Divider(),
                 const SizedBox(height: 6),
-                Text(t('accent_color'),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(t('accent_color'),
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 4),
+                        minimumSize: const Size(0, 28),
+                        side: BorderSide(color: widget.accentColor),
+                      ),
+                      onPressed: widget.onResetBrandTheme,
+                      icon: Icon(Icons.restore_rounded,
+                          size: 15, color: widget.accentColor),
+                      label: Text('Default',
+                          style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: widget.accentColor)),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 12,
@@ -4511,8 +4677,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         .map((e) => DropdownMenuItem(
                             value: e.key, child: Text(e.value['name']!)))
                         .toList(),
-                    onChanged: (val) {
-                      if (val != null) widget.onSelectLang(val);
+                    onChanged: (val) async {
+                      if (val != null) {
+                        widget.onSelectLang(val);
+                        await _configureTtsForLanguage(val);
+                      }
                     },
                   ),
                 ),
@@ -4608,7 +4777,77 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const Text(kAppVersion,
                     style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+
+                // Share This App (Copy Link + Direct Share) right below App Version
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: innerColor,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: widget.accentColor.withOpacity(0.35)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(t('share_app_title'),
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: widget.accentColor),
+                                foregroundColor: widget.accentColor,
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () async {
+                                await Clipboard.setData(const ClipboardData(
+                                    text: kDirectApkDownloadUrl));
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                        content: Text(
+                                            'App download link copied to clipboard!')),
+                                  );
+                                }
+                              },
+                              icon: const Icon(Icons.copy_rounded, size: 16),
+                              label: Text(t('copy_link'),
+                                  style: const TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: widget.accentColor,
+                                foregroundColor: _btnFg(widget.accentColor),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () {
+                                Share.share(
+                                  '🚴 Download *Journey Tracker ($kAppVersion)* — Track your rides, distance, earnings & nearby utilities!\n\nDownload APK: $kDirectApkDownloadUrl',
+                                );
+                              },
+                              icon: const Icon(Icons.share_rounded, size: 16),
+                              label: Text(t('share_via'),
+                                  style: const TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
@@ -4648,8 +4887,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   height: 46,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: kBrandGoldenYellow,
-                      foregroundColor: kBrandMidnightNavy,
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: _btnFg(widget.accentColor),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
@@ -4698,7 +4937,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   height: barHeight,
                   decoration: BoxDecoration(
                     color: km > 0
-                        ? kBrandVibrantOrange
+                        ? widget.accentColor
                         : kBrandNavBlue.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(5),
                   ),
@@ -4735,6 +4974,190 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 style: const TextStyle(fontSize: 11, color: kBrandIceBlue)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// Interactive In-App Map Pin Picker for Room / Home Location
+class _HomeMapPickerScreen extends StatefulWidget {
+  final LatLng initialPos;
+  final Color accentColor;
+  final String langCode;
+
+  const _HomeMapPickerScreen({
+    required this.initialPos,
+    required this.accentColor,
+    required this.langCode,
+  });
+
+  @override
+  State<_HomeMapPickerScreen> createState() => _HomeMapPickerScreenState();
+}
+
+class _HomeMapPickerScreenState extends State<_HomeMapPickerScreen> {
+  final MapController _mapCtrl = MapController();
+  late LatLng _selectedCenter;
+  bool _locating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCenter = widget.initialPos;
+  }
+
+  Future<void> _moveToCurrentGps() async {
+    setState(() => _locating = true);
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.bestForNavigation,
+          timeLimit: Duration(seconds: 7),
+        ),
+      );
+      final target = LatLng(pos.latitude, pos.longitude);
+      setState(() => _selectedCenter = target);
+      _mapCtrl.move(target, 17.5);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not fetch GPS position.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fg = widget.accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Set Home / Room Pin')),
+      body: Stack(
+        children: [
+          FlutterMap(
+            mapController: _mapCtrl,
+            options: MapOptions(
+              initialCenter: _selectedCenter,
+              initialZoom: 16.5,
+              onPositionChanged: (pos, _) {
+                if (pos.center != null) {
+                  setState(() => _selectedCenter = pos.center!);
+                }
+              },
+            ),
+            children: [
+              TileLayer(
+                urlTemplate:
+                    'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}',
+                userAgentPackageName: 'com.rijude.journey_tracker',
+              ),
+            ],
+          ),
+
+          // Fixed Center Crosshair Pin (User drags map underneath to fine-tune)
+          IgnorePointer(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 36),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: kBrandMidnightNavy,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: widget.accentColor),
+                      ),
+                      child: const Text(
+                        'Move map to adjust pin',
+                        style: TextStyle(
+                            color: kBrandPureWhite,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                    Icon(Icons.location_on_rounded,
+                        size: 46, color: widget.accentColor),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Bottom Control Card: Use Current Location + Confirm Pin
+          Positioned(
+            bottom: 16,
+            left: 16,
+            right: 16,
+            child: Card(
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18)),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Pin: ${_selectedCenter.latitude.toStringAsFixed(5)}, ${_selectedCenter.longitude.toStringAsFixed(5)}',
+                      style: const TextStyle(
+                          fontSize: 12, color: kBrandIceBlue),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(color: widget.accentColor),
+                              foregroundColor: widget.accentColor,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            onPressed: _locating ? null : _moveToCurrentGps,
+                            icon: const Icon(Icons.my_location_rounded,
+                                size: 18),
+                            label: Text(
+                              _locating ? 'Locating...' : 'Use Current GPS',
+                              style: const TextStyle(
+                                  fontSize: 12, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: widget.accentColor,
+                              foregroundColor: fg,
+                              padding:
+                                  const EdgeInsets.symmetric(vertical: 12),
+                            ),
+                            onPressed: () =>
+                                Navigator.pop(context, _selectedCenter),
+                            icon: const Icon(Icons.check_circle_rounded,
+                                size: 18),
+                            label: const Text(
+                              'Confirm Pin',
+                              style: TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -4777,6 +5200,9 @@ class _ImageCropDialogState extends State<_ImageCropDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final Color fg = widget.accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
     return AlertDialog(
       title: const Text('Crop Profile Photo', style: TextStyle(fontSize: 16)),
       content: Column(
@@ -4809,8 +5235,7 @@ class _ImageCropDialogState extends State<_ImageCropDialog> {
             child: const Text('Cancel')),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-              backgroundColor: kBrandGoldenYellow,
-              foregroundColor: kBrandMidnightNavy),
+              backgroundColor: widget.accentColor, foregroundColor: fg),
           onPressed: _saving ? null : _captureCropped,
           icon: const Icon(Icons.check_rounded, size: 18),
           label: Text(_saving ? 'Saving...' : 'Crop & Set',
@@ -4864,6 +5289,10 @@ class _CashbookScreenState extends State<_CashbookScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Color fg = widget.accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+
     final filteredEarnings = widget.earnings
         .where((e) => _matchesPeriod(DateTime.parse(e['dateISO'])))
         .toList();
@@ -4887,8 +5316,8 @@ class _CashbookScreenState extends State<_CashbookScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Earnings & Cashbook')),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: kBrandGoldenYellow,
-        foregroundColor: kBrandMidnightNavy,
+        backgroundColor: widget.accentColor,
+        foregroundColor: fg,
         onPressed: () {
           widget.onAdd();
           setState(() {});
@@ -4912,7 +5341,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
                         color: active
-                            ? kBrandGoldenYellow
+                            ? widget.accentColor
                             : Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -4922,7 +5351,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: active ? kBrandMidnightNavy : kBrandIceBlue,
+                          color: active ? fg : kBrandIceBlue,
                         ),
                       ),
                     ),
@@ -4942,7 +5371,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _stat('₹${totalCod.toStringAsFixed(0)}', 'COD Cash',
-                            kBrandGoldenYellow),
+                            widget.accentColor),
                         _stat('₹${totalOnline.toStringAsFixed(0)}',
                             'Online Pay', Colors.lightBlueAccent),
                         _stat('₹${fuelCost.toStringAsFixed(0)}', 'Fuel/Charge',
@@ -4991,9 +5420,9 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                           child: ListTile(
                             leading: CircleAvatar(
                               backgroundColor:
-                                  kBrandGoldenYellow.withOpacity(0.18),
-                              child: const Icon(Icons.currency_rupee_rounded,
-                                  color: kBrandGoldenYellow),
+                                  widget.accentColor.withOpacity(0.18),
+                              child: Icon(Icons.currency_rupee_rounded,
+                                  color: widget.accentColor),
                             ),
                             title: Text(
                               'COD: ₹${cod.toStringAsFixed(0)}  •  Online: ₹${onl.toStringAsFixed(0)}',
@@ -5008,8 +5437,8 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit_rounded,
-                                      size: 19, color: kBrandGoldenYellow),
+                                  icon: Icon(Icons.edit_rounded,
+                                      size: 19, color: widget.accentColor),
                                   onPressed: () {
                                     widget.onEdit(item);
                                     setState(() {});
@@ -5205,7 +5634,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -5265,7 +5694,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -5476,7 +5905,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           height: 44,
           child: Container(
             decoration: BoxDecoration(
-              color: kBrandGoldenYellow.withOpacity(0.28),
+              color: widget.accentColor.withOpacity(0.28),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -5484,7 +5913,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: kBrandGoldenYellow,
+                  color: widget.accentColor,
                   shape: BoxShape.circle,
                   border: Border.all(color: kBrandMidnightNavy, width: 3),
                 ),
@@ -5509,7 +5938,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                 color: isSelected ? kBrandMidnightNavy : catColor,
                 shape: BoxShape.circle,
                 border: Border.all(
-                    color: isSelected ? kBrandGoldenYellow : Colors.white,
+                    color: isSelected ? widget.accentColor : Colors.white,
                     width: 2.5),
                 boxShadow: [
                   BoxShadow(
@@ -5637,13 +6066,13 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                       ],
                     ),
               if (_loading)
-                const Positioned(
+                Positioned(
                   top: 12,
                   left: 12,
                   child: Card(
                     child: Padding(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -5651,9 +6080,9 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                               width: 14,
                               height: 14,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: kBrandGoldenYellow)),
-                          SizedBox(width: 8),
-                          Text('Finding nearest...',
+                                  strokeWidth: 2, color: widget.accentColor)),
+                          const SizedBox(width: 8),
+                          const Text('Finding nearest...',
                               style: TextStyle(fontSize: 12)),
                         ],
                       ),
@@ -5703,13 +6132,13 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                     _buildCompassButton(_rotation, () {
                       _mapCtrl.rotate(0.0);
                       setState(() => _rotation = 0.0);
-                    }),
+                    }, widget.accentColor),
                     const SizedBox(height: 8),
                     FloatingActionButton.small(
                       heroTag: 'mapStyleBtn',
                       tooltip: 'Switch Google / Street Map',
                       backgroundColor: kBrandMidnightNavy,
-                      foregroundColor: kBrandGoldenYellow,
+                      foregroundColor: widget.accentColor,
                       onPressed: () =>
                           setState(() => _useGoogleTiles = !_useGoogleTiles),
                       child: Icon(_useGoogleTiles
@@ -5720,7 +6149,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                     FloatingActionButton.small(
                       heroTag: 'recenterBtn',
                       backgroundColor: kBrandMidnightNavy,
-                      foregroundColor: kBrandGoldenYellow,
+                      foregroundColor: widget.accentColor,
                       onPressed: () {
                         if (_userLat != null && _userLng != null) {
                           _mapCtrl.move(LatLng(_userLat!, _userLng!), 15.5);
@@ -5872,11 +6301,13 @@ class _SosSheetContent extends StatefulWidget {
   final double? lastLat;
   final double? lastLng;
   final TripData profile;
+  final Color accentColor;
 
   const _SosSheetContent({
     this.lastLat,
     this.lastLng,
     required this.profile,
+    required this.accentColor,
   });
 
   @override
@@ -5917,7 +6348,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -6136,8 +6567,8 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                     if (_lat != null && _lng != null && mQuery.isNotEmpty)
                       IconButton(
                         tooltip: 'Nearest on Map',
-                        icon: const Icon(Icons.near_me_rounded,
-                            color: kBrandGoldenYellow),
+                        icon: Icon(Icons.near_me_rounded,
+                            color: widget.accentColor),
                         onPressed: () =>
                             openNearestPlaceSearch(mQuery, _lat!, _lng!),
                       ),
@@ -6198,7 +6629,8 @@ Widget _build3DPin(
     {required Color topColor,
     required Color bottomColor,
     required IconData icon,
-    required String label}) {
+    required String label,
+    Color textColor = kBrandGoldenYellow}) {
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -6207,10 +6639,8 @@ Widget _build3DPin(
         decoration: BoxDecoration(
             color: kBrandMidnightNavy, borderRadius: BorderRadius.circular(6)),
         child: Text(label,
-            style: const TextStyle(
-                color: kBrandGoldenYellow,
-                fontSize: 9,
-                fontWeight: FontWeight.bold)),
+            style: TextStyle(
+                color: textColor, fontSize: 9, fontWeight: FontWeight.bold)),
       ),
       const SizedBox(height: 2),
       Container(
@@ -6267,7 +6697,8 @@ Widget _buildStopDot(String timeLabel) {
   );
 }
 
-Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
+Widget _buildCompassButton(
+    double rotationDeg, VoidCallback onResetNorth, Color accentColor) {
   return GestureDetector(
     onTap: onResetNorth,
     child: Container(
@@ -6276,7 +6707,7 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
       decoration: BoxDecoration(
         color: kBrandMidnightNavy,
         shape: BoxShape.circle,
-        border: Border.all(color: kBrandGoldenYellow, width: 1.5),
+        border: Border.all(color: accentColor, width: 1.5),
         boxShadow: [
           BoxShadow(
               color: Colors.black.withOpacity(0.3),
@@ -6286,17 +6717,17 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
       ),
       child: Transform.rotate(
         angle: rotationDeg * math.pi / 180,
-        child: const Stack(
+        child: Stack(
           alignment: Alignment.center,
           children: [
-            Icon(Icons.explore_rounded, color: kBrandPureWhite, size: 28),
+            const Icon(Icons.explore_rounded, color: kBrandPureWhite, size: 28),
             Positioned(
               top: 3,
               child: Text('N',
                   style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w900,
-                      color: kBrandGoldenYellow)),
+                      color: accentColor)),
             ),
           ],
         ),
@@ -6368,14 +6799,18 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Color fg = widget.accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
           IconButton(
             tooltip: 'Share Live Location',
-            icon: const Icon(Icons.share_location_rounded,
-                color: kBrandGoldenYellow),
+            icon:
+                Icon(Icons.share_location_rounded, color: widget.accentColor),
             onPressed: widget.onShareLive,
           ),
         ],
@@ -6425,6 +6860,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                   bottomColor: kBrandMidnightNavy,
                   icon: getParkingIcon(pk['type']),
                   label: pk['time'] ?? 'PARK',
+                  textColor: widget.accentColor,
                 ),
               ),
             );
@@ -6440,6 +6876,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                 bottomColor: const Color(0xFF15803D),
                 icon: Icons.play_arrow_rounded,
                 label: 'START',
+                textColor: widget.accentColor,
               ),
             ),
           );
@@ -6456,14 +6893,14 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                   decoration: BoxDecoration(
                     color: kBrandMidnightNavy,
                     shape: BoxShape.circle,
-                    border: Border.all(color: kBrandGoldenYellow, width: 2),
+                    border: Border.all(color: widget.accentColor, width: 2),
                     boxShadow: [
                       BoxShadow(
                           color: Colors.black.withOpacity(0.35), blurRadius: 5)
                     ],
                   ),
-                  child: const Icon(Icons.navigation_rounded,
-                      color: kBrandGoldenYellow, size: 30),
+                  child: Icon(Icons.navigation_rounded,
+                      color: widget.accentColor, size: 30),
                 ),
               ),
             ),
@@ -6502,7 +6939,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                           polylines: [
                             Polyline(
                                 points: points,
-                                color: kRouteLineColor,
+                                color: widget.accentColor,
                                 strokeWidth: 5.5),
                           ],
                         ),
@@ -6518,16 +6955,16 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                             setState(() => _followPhoneHeading = false);
                             _mapCtrl.rotate(0.0);
                             setState(() => _rotation = 0.0);
-                          }),
+                          }, widget.accentColor),
                           const SizedBox(height: 8),
                           FloatingActionButton.small(
                             heroTag: 'headingLockBtn',
                             tooltip: 'Follow Phone Direction',
                             backgroundColor: _followPhoneHeading
-                                ? kBrandGoldenYellow
+                                ? widget.accentColor
                                 : kBrandMidnightNavy,
                             foregroundColor: _followPhoneHeading
-                                ? kBrandMidnightNavy
+                                ? fg
                                 : kBrandPureWhite,
                             onPressed: () {
                               setState(() =>
@@ -6552,15 +6989,15 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     Text('${km.toStringAsFixed(2)} km',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: kBrandVibrantOrange)),
+                            color: widget.accentColor)),
                     Text('$h:$m:$s',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: kBrandGoldenYellow)),
+                            color: widget.accentColor)),
                     const Text('LIVE',
                         style: TextStyle(
                             fontSize: 13,
@@ -6745,6 +7182,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final Color fg = widget.accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+
     final visiblePoints = _allPoints.isEmpty
         ? <LatLng>[]
         : _allPoints.sublist(0, _animIndex + 1);
@@ -6783,6 +7224,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               bottomColor: kBrandMidnightNavy,
               icon: getParkingIcon(pk['type']),
               label: pk['time'] ?? 'PARK',
+              textColor: widget.accentColor,
             ),
           ),
         );
@@ -6798,6 +7240,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             bottomColor: const Color(0xFF15803D),
             icon: Icons.play_arrow_rounded,
             label: 'START',
+            textColor: widget.accentColor,
           ),
         ),
       );
@@ -6813,6 +7256,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               bottomColor: const Color(0xFFB91C1C),
               icon: Icons.flag_rounded,
               label: 'FINISH',
+              textColor: widget.accentColor,
             ),
           ),
         );
@@ -6828,8 +7272,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             height: 44,
             child: Transform.rotate(
               angle: angle,
-              child: const Icon(Icons.navigation,
-                  color: kBrandGoldenYellow, size: 36),
+              child: Icon(Icons.navigation,
+                  color: widget.accentColor, size: 36),
             ),
           ),
         );
@@ -6844,10 +7288,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             TextButton.icon(
               onPressed: () =>
                   _showNavigateDialog(context, _allPoints.first, _allPoints.last),
-              icon: const Icon(Icons.navigation_rounded,
-                  color: kBrandGoldenYellow),
-              label: const Text('Navigate',
-                  style: TextStyle(color: kBrandGoldenYellow)),
+              icon: Icon(Icons.navigation_rounded, color: widget.accentColor),
+              label: Text('Navigate',
+                  style: TextStyle(color: widget.accentColor)),
             ),
         ],
       ),
@@ -6857,9 +7300,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               child: FloatingActionButton.extended(
                 onPressed: _togglePreview,
                 backgroundColor:
-                    _isPlaying ? Colors.red : kBrandGoldenYellow,
-                foregroundColor:
-                    _isPlaying ? Colors.white : kBrandMidnightNavy,
+                    _isPlaying ? Colors.red : widget.accentColor,
+                foregroundColor: _isPlaying ? Colors.white : fg,
                 icon: Icon(
                     _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
                 label: Text(_isPlaying ? 'Pause' : 'Preview',
@@ -6898,7 +7340,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                             polylines: [
                               Polyline(
                                   points: visiblePoints,
-                                  color: kRouteLineColor,
+                                  color: widget.accentColor,
                                   strokeWidth: 5.5),
                             ],
                           ),
@@ -6911,7 +7353,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         child: _buildCompassButton(_rotation, () {
                           _mapCtrl.rotate(0.0);
                           setState(() => _rotation = 0.0);
-                        }),
+                        }, widget.accentColor),
                       ),
                     ],
                   ),
@@ -6923,7 +7365,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               decoration: BoxDecoration(
                 color: kBrandMidnightNavy,
                 border: Border(
-                  top: BorderSide(color: kBrandGoldenYellow.withOpacity(0.35)),
+                  top: BorderSide(color: widget.accentColor.withOpacity(0.35)),
                 ),
               ),
               child: Row(
@@ -6932,10 +7374,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   Column(
                     children: [
                       Text('${currentKm.toStringAsFixed(2)} km',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: kBrandGoldenYellow)),
+                              color: widget.accentColor)),
                       const Text('Covered KM',
                           style:
                               TextStyle(fontSize: 11, color: kBrandIceBlue)),
@@ -6944,10 +7386,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                   Column(
                     children: [
                       Text(_fmtElapsed(currentElapsed),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: kBrandGoldenYellow)),
+                              color: widget.accentColor)),
                       const Text('Elapsed Time',
                           style:
                               TextStyle(fontSize: 11, color: kBrandIceBlue)),
@@ -6978,10 +7420,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 Column(
                   children: [
                     Text('${widget.trip['distanceKm']} km',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: kBrandVibrantOrange)),
+                            color: widget.accentColor)),
                     const Text('Total Distance',
                         style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
@@ -6989,10 +7431,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 Column(
                   children: [
                     Text(widget.durationText,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: kBrandGoldenYellow)),
+                            color: widget.accentColor)),
                     const Text('Total Duration',
                         style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
