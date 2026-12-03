@@ -23,7 +23,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.3';
+const String kCurrentVersion = '2.2.4';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -413,6 +413,7 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
   ThemeMode _themeMode = ThemeMode.dark;
   int _colorIndex = 0;
   String _lang = 'en';
+  bool _showSplash = true;
 
   @override
   void initState() {
@@ -504,32 +505,36 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
           elevation: 0,
         ),
       ),
-      home: AnimatedSplashScreen(
-        accentColor: accent,
-        nextScreen: MainShell(
-          accentColor: accent,
-          colorIndex: _colorIndex,
-          lang: _lang,
-          themeMode: _themeMode,
-          onToggleTheme: _toggleTheme,
-          onSelectColor: _setColor,
-          onResetBrandTheme: _resetToOfficialBrandTheme,
-          onSelectLang: _setLang,
-        ),
-      ),
+      // Switching directly between Splash and live-updating MainShell ensures instant color & language changes!
+      home: _showSplash
+          ? AnimatedSplashScreen(
+              accentColor: accent,
+              onFinished: () {
+                if (mounted) setState(() => _showSplash = false);
+              },
+            )
+          : MainShell(
+              accentColor: accent,
+              colorIndex: _colorIndex,
+              lang: _lang,
+              themeMode: _themeMode,
+              onToggleTheme: _toggleTheme,
+              onSelectColor: _setColor,
+              onResetBrandTheme: _resetToOfficialBrandTheme,
+              onSelectLang: _setLang,
+            ),
     );
   }
 }
 
-// 6.5 Second Animated Splash Screen
 class AnimatedSplashScreen extends StatefulWidget {
   final Color accentColor;
-  final Widget nextScreen;
+  final VoidCallback onFinished;
 
   const AnimatedSplashScreen({
     super.key,
     required this.accentColor,
-    required this.nextScreen,
+    required this.onFinished,
   });
 
   @override
@@ -543,6 +548,7 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
   late Animation<double> _scaleAnim;
   late Animation<double> _fadeAnim;
   late Animation<Offset> _slideAnim;
+  Timer? _doneTimer;
 
   @override
   void initState() {
@@ -574,23 +580,14 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
 
     _entryCtrl.forward();
 
-    // 6.5 Seconds Duration
-    Timer(const Duration(milliseconds: 6500), () {
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder(
-            transitionDuration: const Duration(milliseconds: 600),
-            pageBuilder: (_, __, ___) => widget.nextScreen,
-            transitionsBuilder: (_, anim, __, child) =>
-                FadeTransition(opacity: anim, child: child),
-          ),
-        );
-      }
+    _doneTimer = Timer(const Duration(milliseconds: 6500), () {
+      if (mounted) widget.onFinished();
     });
   }
 
   @override
   void dispose() {
+    _doneTimer?.cancel();
     _entryCtrl.dispose();
     _pulseCtrl.dispose();
     super.dispose();
@@ -866,7 +863,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Color _btnFg(Color bg) =>
       bg.computeLuminance() > 0.45 ? kBrandMidnightNavy : kBrandPureWhite;
 
-  // Color of the Floating Bubble: Official Brand Navy when default (index 0), or matches chosen Theme Color!
   Color get _effectiveBubbleColor =>
       widget.colorIndex == 0 ? kBrandMidnightNavy : widget.accentColor;
 
@@ -1072,7 +1068,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -1153,7 +1149,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  // Open Interactive In-App Map Pin Picker for Room / Home Location
   Future<void> _openInteractiveHomePicker() async {
     if (!await _requestAllPermissions()) return;
 
@@ -1266,8 +1261,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await _tts.setEngine('com.google.android.tts');
       final String targetLocale = _ttsLocaleForLang(langCode);
       await _tts.setLanguage(targetLocale);
-      await _tts.setSpeechRate(0.95);
-      await _tts.setPitch(1.04);
+      // Natural human speaking speed (0.52 is normal on Android TTS)
+      await _tts.setSpeechRate(0.52);
+      await _tts.setPitch(1.0);
       await _tts.setVolume(1.0);
 
       final rawVoices = await _tts.getVoices;
@@ -1294,7 +1290,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           setState(() => _availableVoices = filtered.take(15).toList());
         }
 
-        // Auto-select voice matching current app language
         final langPrefix = targetLocale.split('-').first.toLowerCase();
         final matchingLangVoices = _availableVoices
             .where((v) =>
@@ -1353,13 +1348,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     try {
       await _tts.stop();
       await _tts.setLanguage(_ttsLocaleForLang(widget.lang));
-      await _tts.setSpeechRate(0.95);
-      await _tts.setPitch(1.04);
+      await _tts.setSpeechRate(0.52);
+      await _tts.setPitch(1.0);
       await _tts.speak(text);
     } catch (_) {}
   }
 
-  // Localized Voice Phrases (English / Bengali / Hindi)
   String _voicePhraseStart() {
     if (widget.lang == 'bn') return 'যাত্রা শুরু হয়েছে। সাবধানে গাড়ি চালান।';
     if (widget.lang == 'hi') return 'यात्रा शुरू हो गई है। सुरक्षित ड्राइव करें।';
@@ -3017,7 +3011,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
-          // Weather Card (with Location Name + Manual Refresh) & Away From Home Tracker
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -3197,7 +3190,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
 
-          // Live Tracking + Speedometer Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -4174,7 +4166,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
 
-            // In-App Map Pin Picker for Room / Home Location
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
@@ -4779,7 +4770,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
                 const SizedBox(height: 14),
 
-                // Share This App (Copy Link + Direct Share) right below App Version
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -4979,7 +4969,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 }
 
-// Interactive In-App Map Pin Picker for Room / Home Location
 class _HomeMapPickerScreen extends StatefulWidget {
   final LatLng initialPos;
   final Color accentColor;
@@ -5059,7 +5048,6 @@ class _HomeMapPickerScreenState extends State<_HomeMapPickerScreen> {
             ],
           ),
 
-          // Fixed Center Crosshair Pin (User drags map underneath to fine-tune)
           IgnorePointer(
             child: Center(
               child: Padding(
@@ -5091,7 +5079,6 @@ class _HomeMapPickerScreenState extends State<_HomeMapPickerScreen> {
             ),
           ),
 
-          // Bottom Control Card: Use Current Location + Confirm Pin
           Positioned(
             bottom: 16,
             left: 16,
@@ -5634,7 +5621,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -5694,7 +5681,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -6348,7 +6335,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.3');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
