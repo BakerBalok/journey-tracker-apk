@@ -22,13 +22,24 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.1';
+const String kCurrentVersion = '2.2.2';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
 const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
+
+// Official Journey Tracker Brand Palette
+const Color kBrandMidnightNavy = Color(0xFF061638);
+const Color kBrandDeepRoyalBlue = Color(0xFF09275C);
+const Color kBrandGoldenYellow = Color(0xFFFFD21F);
+const Color kBrandMidGold = Color(0xFFFFB000);
+const Color kBrandVibrantOrange = Color(0xFFFF9700);
+const Color kBrandPureWhite = Color(0xFFFFFFFF);
+const Color kBrandIceBlue = Color(0xFFDCE6F7);
+const Color kBrandNavBlue = Color(0xFF123B75);
+const Color kBrandInactiveNav = Color(0xFF8BA4CC);
 
 const MethodChannel _bubbleChannel =
     MethodChannel('com.rijude.journey_tracker/bubble');
@@ -67,6 +78,10 @@ String getGoogleTravelMode(String vehicleType) {
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+  ));
   runApp(const JourneyTrackerApp());
 }
 
@@ -216,13 +231,14 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'Online Pay',
     'net_profit': 'Net Profit',
     'share_report': 'Share Report (WhatsApp)',
+    'share_live': 'Share Live Location',
     'appearance_voice': 'Appearance, Bubble, Speed & Language',
     'floating_bubble': 'Floating Mini Bubble',
     'voice_alerts': 'Voice Milestone Alerts',
     'voice_interval': 'Voice Alert Interval',
     'voice_select': 'Google Voice Style',
-    'theme_title': 'Dark / Light Theme',
-    'accent_color': 'Premium Color Palette',
+    'theme_title': 'Brand Navy / Light Theme',
+    'accent_color': 'Accent Color Palette',
     'app_lang': 'App & Map Language',
     'data_updates': 'Data & App Updates',
     'check_update': 'Check for New Update',
@@ -276,13 +292,14 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'অনলাইন আয়',
     'net_profit': 'আসল লাভ',
     'share_report': 'রিপোর্ট শেয়ার (WhatsApp)',
+    'share_live': 'লাইভ লোকেশন শেয়ার',
     'appearance_voice': 'থিম, বাবেল, স্পিড ও ভাষা',
     'floating_bubble': 'ফ্লোটিং মিনি বাবেল (X-এ টানলে হাইড)',
     'voice_alerts': 'ভয়েস মাইলস্টোন অ্যালার্ট',
     'voice_interval': 'কত কিমি পর ভয়েস বলবে',
     'voice_select': 'গুগল ভয়েস পরিবর্তন',
-    'theme_title': 'ডার্ক / লাইট থিম',
-    'accent_color': 'প্রিমিয়াম কালার প্যালেট',
+    'theme_title': 'ব্র্যান্ড নেভি / লাইট থিম',
+    'accent_color': 'অ্যাকসেন্ট কালার প্যালেট',
     'app_lang': 'অ্যাপ ও ম্যাপের ভাষা',
     'data_updates': 'ডেটা ও অ্যাপ আপডেট',
     'check_update': 'নতুন আপডেট চেক করুন',
@@ -337,13 +354,14 @@ const Map<String, Map<String, String>> kTranslations = {
     'online_pay': 'ऑनलाइन पेमेंट',
     'net_profit': 'शुद्ध लाभ',
     'share_report': 'रिपोर्ट शेयर (WhatsApp)',
+    'share_live': 'लाइव लोकेशन शेयर करें',
     'appearance_voice': 'थीम, बबल, स्पीड और भाषा',
     'floating_bubble': 'फ्लोटिंग मिनी बबल',
     'voice_alerts': 'वॉइस माइलस्टोन अलर्ट',
     'voice_interval': 'वॉइस अलर्ट दूरी',
     'voice_select': 'गूगल वॉइस चुनें',
-    'theme_title': 'डार्क / लाइट थीम',
-    'accent_color': 'प्रीमियम कलर पैलेट',
+    'theme_title': 'ब्रांड नेवी / लाइट थीम',
+    'accent_color': 'एक्सेंट कलर पैलेट',
     'app_lang': 'ऐप और मैप की भाषा',
     'data_updates': 'डेटा और ऐप अपडेट',
     'check_update': 'नया अपडेट चेक करें',
@@ -361,21 +379,20 @@ const Map<String, Map<String, String>> kTranslations = {
   'pa': {'name': 'ਪੰਜਾਬੀ'},
 };
 
+// Default Brand Golden Yellow first, followed by other curated accents
 const List<Color> kAccentColors = [
-  Color(0xFF0284C7),
-  Color(0xFF0D9488),
-  Color(0xFF16A34A),
-  Color(0xFFE11D48),
-  Color(0xFF7C3AED),
-  Color(0xFF4F46E5),
-  Color(0xFFD97706),
-  Color(0xFFEA580C),
-  Color(0xFFDB2777),
-  Color(0xFF334155),
+  Color(0xFFFFD21F), // Official Brand Golden Yellow
+  Color(0xFFFF9700), // Official Brand Vibrant Orange
+  Color(0xFF0284C7), // Ocean Sky Blue
+  Color(0xFF0D9488), // Emerald Teal
+  Color(0xFF16A34A), // Forest Green
+  Color(0xFFE11D48), // Crimson Rose
+  Color(0xFF7C3AED), // Royal Amethyst
+  Color(0xFF38BDF8), // Electric Cyan
 ];
 
-const Color kRouteLineColor = Color(0xFFE11D48);
-const Color kArrowColor = Color(0xFF2563EB);
+const Color kRouteLineColor = Color(0xFFFF9700); // Brand Vibrant Orange
+const Color kArrowColor = Color(0xFFFFD21F); // Brand Golden Yellow
 
 class JourneyTrackerApp extends StatefulWidget {
   const JourneyTrackerApp({super.key});
@@ -385,7 +402,8 @@ class JourneyTrackerApp extends StatefulWidget {
 }
 
 class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
-  ThemeMode _themeMode = ThemeMode.system;
+  // Default to Brand Midnight Navy Dark Mode
+  ThemeMode _themeMode = ThemeMode.dark;
   int _colorIndex = 0;
   String _lang = 'en';
 
@@ -397,15 +415,11 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
 
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
-    final savedTheme = prefs.getString('theme_mode') ?? 'system';
-    int idx = prefs.getInt('accent_idx') ?? 0;
+    final savedTheme = prefs.getString('theme_mode_v2') ?? 'dark';
+    int idx = prefs.getInt('accent_idx_v2') ?? 0;
     if (idx < 0 || idx >= kAccentColors.length) idx = 0;
     setState(() {
-      _themeMode = savedTheme == 'light'
-          ? ThemeMode.light
-          : savedTheme == 'dark'
-              ? ThemeMode.dark
-              : ThemeMode.system;
+      _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
       _colorIndex = idx;
       _lang = prefs.getString('app_lang') ?? 'en';
     });
@@ -415,13 +429,13 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
     final prefs = await SharedPreferences.getInstance();
     final nextIsDark = currentBrightness == Brightness.light;
     setState(() => _themeMode = nextIsDark ? ThemeMode.dark : ThemeMode.light);
-    await prefs.setString('theme_mode', nextIsDark ? 'dark' : 'light');
+    await prefs.setString('theme_mode_v2', nextIsDark ? 'dark' : 'light');
   }
 
   Future<void> _setColor(int idx) async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _colorIndex = idx);
-    await prefs.setInt('accent_idx', idx);
+    await prefs.setInt('accent_idx_v2', idx);
   }
 
   Future<void> _setLang(String code) async {
@@ -443,22 +457,261 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
         colorScheme:
             ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.light),
         scaffoldBackgroundColor: const Color(0xFFF1F5F9),
+        cardColor: Colors.white,
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        colorScheme:
-            ColorScheme.fromSeed(seedColor: accent, brightness: Brightness.dark),
-        scaffoldBackgroundColor: const Color(0xFF0F172A),
+        colorScheme: ColorScheme.dark(
+          primary: accent,
+          onPrimary: kBrandMidnightNavy,
+          secondary: kBrandVibrantOrange,
+          surface: kBrandDeepRoyalBlue,
+          onSurface: kBrandPureWhite,
+          outline: kBrandNavBlue,
+        ),
+        scaffoldBackgroundColor: kBrandMidnightNavy,
+        cardColor: kBrandDeepRoyalBlue,
+        dividerColor: kBrandNavBlue,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.transparent,
+          foregroundColor: kBrandPureWhite,
+          elevation: 0,
+        ),
       ),
-      home: MainShell(
+      home: AnimatedSplashScreen(
         accentColor: accent,
-        colorIndex: _colorIndex,
-        lang: _lang,
-        themeMode: _themeMode,
-        onToggleTheme: _toggleTheme,
-        onSelectColor: _setColor,
-        onSelectLang: _setLang,
+        nextScreen: MainShell(
+          accentColor: accent,
+          colorIndex: _colorIndex,
+          lang: _lang,
+          themeMode: _themeMode,
+          onToggleTheme: _toggleTheme,
+          onSelectColor: _setColor,
+          onSelectLang: _setLang,
+        ),
+      ),
+    );
+  }
+}
+
+// Premium Brand Animated Splash Screen
+class AnimatedSplashScreen extends StatefulWidget {
+  final Color accentColor;
+  final Widget nextScreen;
+
+  const AnimatedSplashScreen({
+    super.key,
+    required this.accentColor,
+    required this.nextScreen,
+  });
+
+  @override
+  State<AnimatedSplashScreen> createState() => _AnimatedSplashScreenState();
+}
+
+class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
+    with TickerProviderStateMixin {
+  late AnimationController _entryCtrl;
+  late AnimationController _pulseCtrl;
+  late Animation<double> _scaleAnim;
+  late Animation<double> _fadeAnim;
+  late Animation<Offset> _slideAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _entryCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    );
+    _pulseCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat(reverse: true);
+
+    _scaleAnim = CurvedAnimation(
+      parent: _entryCtrl,
+      curve: Curves.easeOutBack,
+    );
+    _fadeAnim = CurvedAnimation(
+      parent: _entryCtrl,
+      curve: Curves.easeIn,
+    );
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.25),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _entryCtrl,
+      curve: Curves.easeOutCubic,
+    ));
+
+    _entryCtrl.forward();
+
+    Timer(const Duration(milliseconds: 2400), () {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            transitionDuration: const Duration(milliseconds: 550),
+            pageBuilder: (_, __, ___) => widget.nextScreen,
+            transitionsBuilder: (_, anim, __, child) =>
+                FadeTransition(opacity: anim, child: child),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _entryCtrl.dispose();
+    _pulseCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: kBrandMidnightNavy,
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.15),
+            radius: 1.15,
+            colors: [
+              kBrandDeepRoyalBlue,
+              kBrandMidnightNavy,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Spacer(flex: 3),
+              // Animated Golden Pulse Glow + App Logo
+              AnimatedBuilder(
+                animation: _pulseCtrl,
+                builder: (_, child) {
+                  final glowSpread = 6.0 + (_pulseCtrl.value * 14.0);
+                  return ScaleTransition(
+                    scale: _scaleAnim,
+                    child: Container(
+                      width: 148,
+                      height: 148,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: kBrandMidnightNavy,
+                        border: Border.all(
+                          color: kBrandGoldenYellow,
+                          width: 3,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: kBrandGoldenYellow.withOpacity(0.32),
+                            blurRadius: 24 + glowSpread,
+                            spreadRadius: glowSpread * 0.3,
+                          ),
+                        ],
+                      ),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'app_icon.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.navigation_rounded,
+                            size: 72,
+                            color: kBrandGoldenYellow,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 26),
+
+              // Animated Brand Title with Signature Gradient
+              FadeTransition(
+                opacity: _fadeAnim,
+                child: SlideTransition(
+                  position: _slideAnim,
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Journey',
+                        style: TextStyle(
+                          fontSize: 34,
+                          fontWeight: FontWeight.w900,
+                          color: kBrandPureWhite,
+                          letterSpacing: 1.2,
+                          height: 1.05,
+                        ),
+                      ),
+                      ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          colors: [
+                            kBrandGoldenYellow,
+                            kBrandMidGold,
+                            kBrandVibrantOrange,
+                          ],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'Tracker',
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800,
+                            color: kBrandPureWhite,
+                            letterSpacing: 1.8,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'SMART RIDER GPS & ROUTE ANALYTICS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: kBrandIceBlue,
+                          letterSpacing: 1.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const Spacer(flex: 2),
+
+              // Signature Gradient Loading Bar
+              FadeTransition(
+                opacity: _fadeAnim,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 64),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: const LinearProgressIndicator(
+                      minHeight: 4,
+                      backgroundColor: kBrandNavBlue,
+                      valueColor:
+                          AlwaysStoppedAnimation<Color>(kBrandGoldenYellow),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                kAppVersion,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: kBrandInactiveNav,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -533,7 +786,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   DateTime? _lastOverspeedAlert;
 
   String _weatherText = '';
+  String _weatherLocationName = '';
   int _rainProbPct = 0;
+  bool _weatherLoading = false;
 
   double? _awayFromHomeRoadKm;
   DateTime? _lastHomeDistCalc;
@@ -583,6 +838,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   String t(String key) =>
       kTranslations[widget.lang]?[key] ?? kTranslations['en']![key] ?? key;
 
+  Color _btnFg(Color bg) =>
+      bg.computeLuminance() > 0.45 ? kBrandMidnightNavy : kBrandPureWhite;
+
   double get _calculatedCostPerKm {
     final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
     if (isNonFuelCycle(vType)) return 0.0;
@@ -615,7 +873,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAndResumeActiveSession();
       await _checkGpsEnabledPrompt();
-      _refreshWeatherAndHomeDistance();
+      _refreshWeatherAndHomeDistance(forceNewGps: true);
       _checkForAppUpdate();
     });
   }
@@ -654,7 +912,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         final String label = '${_totalKm.toStringAsFixed(2)}\nkm';
         await _bubbleChannel.invokeMethod('showBubble', {
           'text': label,
-          'color': _colorToHex(widget.accentColor),
+          'color': _colorToHex(kBrandMidnightNavy),
         });
       }
     } catch (_) {}
@@ -701,15 +959,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
-  Future<void> _refreshWeatherAndHomeDistance() async {
+  // Fetch Weather + Reverse Geocode Location Name (Manual & Auto GPS)
+  Future<void> _refreshWeatherAndHomeDistance(
+      {bool forceNewGps = false}) async {
+    if (mounted) setState(() => _weatherLoading = true);
+
     double? lat = _lastLat;
     double? lng = _lastLng;
-    if (lat == null || lng == null) {
+    if (forceNewGps || lat == null || lng == null) {
       try {
         final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 6),
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 7),
           ),
         );
         lat = pos.latitude;
@@ -718,8 +980,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _lastLng = lng;
       } catch (_) {}
     }
-    if (lat == null || lng == null) return;
 
+    if (lat == null || lng == null) {
+      if (mounted) setState(() => _weatherLoading = false);
+      return;
+    }
+
+    // Parallel fetch: Weather forecast + Area/City Name
+    await Future.wait([
+      _fetchWeatherData(lat, lng),
+      _fetchWeatherPlaceName(lat, lng),
+    ]);
+
+    if (mounted) setState(() => _weatherLoading = false);
+
+    if (_hasSavedHome) {
+      await _updateShortestRoadDistanceToHome(lat, lng);
+    }
+  }
+
+  Future<void> _fetchWeatherData(double lat, double lng) async {
     try {
       final uri = Uri.parse(
           'https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1');
@@ -756,10 +1036,39 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
       client.close();
     } catch (_) {}
+  }
 
-    if (_hasSavedHome) {
-      await _updateShortestRoadDistanceToHome(lat, lng);
-    }
+  Future<void> _fetchWeatherPlaceName(double lat, double lng) async {
+    try {
+      final uri = Uri.parse(
+          'https://nominatim.openstreetmap.org/reverse?format=json&lat=$lat&lon=$lng&zoom=14');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 6);
+      final req = await client.getUrl(uri);
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
+      final res = await req.close().timeout(const Duration(seconds: 7));
+      if (res.statusCode == 200) {
+        final body = await res.transform(utf8.decoder).join();
+        final TripData data = jsonDecode(body);
+        final addr = (data['address'] as TripData?) ?? {};
+        final area = addr['suburb'] ??
+            addr['neighbourhood'] ??
+            addr['village'] ??
+            addr['town'] ??
+            addr['city_district'] ??
+            '';
+        final city =
+            addr['city'] ?? addr['state_district'] ?? addr['county'] ?? '';
+        final parts = [area, city]
+            .where((e) => e.toString().trim().isNotEmpty)
+            .toSet()
+            .toList();
+        if (mounted && parts.isNotEmpty) {
+          setState(() => _weatherLocationName = parts.join(', '));
+        }
+      }
+      client.close();
+    } catch (_) {}
   }
 
   String _weatherCodeToLabel(int code) {
@@ -1036,7 +1345,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                       backgroundColor: widget.accentColor,
-                      foregroundColor: Colors.white),
+                      foregroundColor: _btnFg(widget.accentColor)),
                   onPressed: () {
                     Navigator.pop(ctx);
                     if (apkUrl.isNotEmpty) openExternalLink(apkUrl);
@@ -1587,8 +1896,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         children: [
           CircleAvatar(
               radius: 22,
-              backgroundColor: Colors.indigo,
-              child: Icon(icon, color: Colors.white)),
+              backgroundColor: kBrandGoldenYellow,
+              child: Icon(icon, color: kBrandMidnightNavy)),
           const SizedBox(height: 4),
           Text(lbl,
               style:
@@ -1632,9 +1941,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: Colors.indigo,
+                              backgroundColor: kBrandGoldenYellow,
                               child: Icon(getParkingIcon(spot['type']),
-                                  color: Colors.white, size: 20),
+                                  color: kBrandMidnightNavy, size: 20),
                             ),
                             title: Text('Parking #$parkNumber (${spot['time']})',
                                 style: const TextStyle(
@@ -1732,7 +2041,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green, foregroundColor: Colors.white),
+                backgroundColor: kBrandGoldenYellow,
+                foregroundColor: kBrandMidnightNavy),
             onPressed: () async {
               final double cod = double.tryParse(codCtrl.text.trim()) ?? 0.0;
               final double onl =
@@ -1758,7 +2068,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               }
               if (ctx.mounted) Navigator.pop(ctx);
             },
-            child: const Text('Save'),
+            child: const Text('Save',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1873,7 +2184,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: widget.accentColor.withOpacity(0.15),
+                    backgroundColor: widget.accentColor.withOpacity(0.18),
                     child: Icon(Icons.share_rounded, color: widget.accentColor),
                   ),
                   title: Text('$period Report',
@@ -1915,7 +2226,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: const Row(
           children: [
-            Icon(Icons.coffee_rounded, color: Colors.amber),
+            Icon(Icons.coffee_rounded, color: kBrandGoldenYellow),
             SizedBox(width: 8),
             Text('Support Developer'),
           ],
@@ -1953,7 +2264,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green, foregroundColor: Colors.white),
+                backgroundColor: kBrandGoldenYellow,
+                foregroundColor: kBrandMidnightNavy),
             onPressed: () {
               final amt = amountCtrl.text.trim();
               if (amt.isNotEmpty) {
@@ -1962,7 +2274,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               }
             },
             icon: const Icon(Icons.currency_rupee, size: 18),
-            label: const Text('Donate Now'),
+            label: const Text('Donate Now',
+                style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -1983,7 +2296,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             width: 50,
             height: 50,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.14),
+              color: color.withOpacity(0.16),
               shape: BoxShape.circle,
               border: Border.all(color: color, width: 1.8),
             ),
@@ -2422,9 +2735,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF1E293B) : Colors.white;
+    final cardColor = isDark ? kBrandDeepRoyalBlue : Colors.white;
     final innerColor =
-        isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+        isDark ? kBrandMidnightNavy : const Color(0xFFF8FAFC);
 
     final String appBarTitle = _navIndex == 0
         ? t('title')
@@ -2438,10 +2751,34 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text(
-          appBarTitle,
-          style:
-              TextStyle(fontWeight: FontWeight.bold, color: widget.accentColor),
+        title: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'app_icon.png',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.navigation_rounded,
+                  color: widget.accentColor,
+                  size: 24,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                appBarTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? kBrandPureWhite : widget.accentColor),
+              ),
+            ),
+          ],
         ),
         actions: [
           Padding(
@@ -2484,28 +2821,31 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ],
       ),
       bottomNavigationBar: NavigationBar(
+        backgroundColor: isDark ? kBrandDeepRoyalBlue : Colors.white,
         selectedIndex: _navIndex,
-        indicatorColor: widget.accentColor.withOpacity(0.18),
+        indicatorColor: widget.accentColor.withOpacity(0.22),
         onDestinationSelected: (idx) => setState(() => _navIndex = idx),
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
+            icon: const Icon(Icons.home_outlined, color: kBrandInactiveNav),
             selectedIcon: Icon(Icons.home_rounded, color: widget.accentColor),
             label: t('nav_home'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.explore_outlined),
+            icon: const Icon(Icons.explore_outlined, color: kBrandInactiveNav),
             selectedIcon:
                 Icon(Icons.explore_rounded, color: widget.accentColor),
             label: t('nav_nearby'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
+            icon: const Icon(Icons.person_outline_rounded,
+                color: kBrandInactiveNav),
             selectedIcon: Icon(Icons.person_rounded, color: widget.accentColor),
             label: t('nav_profile'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
+            icon:
+                const Icon(Icons.settings_outlined, color: kBrandInactiveNav),
             selectedIcon:
                 Icon(Icons.settings_rounded, color: widget.accentColor),
             label: t('nav_settings'),
@@ -2538,133 +2878,191 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
-          if (_weatherText.isNotEmpty || _hasSavedHome)
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                      color: Colors.black.withOpacity(0.06), blurRadius: 8)
-                ],
-              ),
-              child: Column(
-                children: [
-                  if (_weatherText.isNotEmpty)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              _rainProbPct >= 40
-                                  ? Icons.thunderstorm_rounded
-                                  : Icons.wb_sunny_rounded,
-                              color: _rainProbPct >= 40
-                                  ? Colors.blue
-                                  : Colors.amber.shade700,
-                              size: 20,
+          // Weather Card (with Location Name + Manual Refresh Button) & Away From Home Tracker
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withOpacity(0.12), blurRadius: 8)
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            _rainProbPct >= 40
+                                ? Icons.thunderstorm_rounded
+                                : Icons.wb_sunny_rounded,
+                            color: _rainProbPct >= 40
+                                ? Colors.lightBlueAccent
+                                : kBrandGoldenYellow,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _weatherText.isNotEmpty
+                                      ? _weatherText
+                                      : (_weatherLoading
+                                          ? 'Loading GPS weather...'
+                                          : 'Weather unavailable'),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                                if (_weatherLocationName.isNotEmpty)
+                                  Text(
+                                    '📍 $_weatherLocationName',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? kBrandIceBlue
+                                            : Colors.grey),
+                                  ),
+                              ],
                             ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (_weatherText.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _rainProbPct >= 40
+                              ? Colors.blue.withOpacity(0.2)
+                              : kBrandGoldenYellow.withOpacity(0.16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          _rainProbPct >= 40
+                              ? 'Rain: $_rainProbPct%'
+                              : 'Rain: $_rainProbPct%',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: _rainProbPct >= 40
+                                ? Colors.lightBlueAccent
+                                : (isDark
+                                    ? kBrandGoldenYellow
+                                    : Colors.amber.shade900),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    SizedBox(
+                      width: 32,
+                      height: 32,
+                      child: IconButton(
+                        padding: EdgeInsets.zero,
+                        tooltip: 'Refresh GPS Weather',
+                        onPressed: _weatherLoading
+                            ? null
+                            : () => _refreshWeatherAndHomeDistance(
+                                forceNewGps: true),
+                        icon: _weatherLoading
+                            ? SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: widget.accentColor),
+                              )
+                            : Icon(Icons.refresh_rounded,
+                                size: 19, color: widget.accentColor),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_hasSavedHome) ...[
+                  const Divider(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Icon(Icons.home_rounded,
+                                color: widget.accentColor, size: 20),
                             const SizedBox(width: 8),
-                            Text(
-                              _weatherText,
-                              style: const TextStyle(
-                                  fontSize: 12.5, fontWeight: FontWeight.w600),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${t('away_home')}: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} km' : '...'}',
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold),
+                                  ),
+                                  Text(
+                                    (_profile['homeLabel'] ??
+                                            'My Room / Home')
+                                        .toString(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark
+                                            ? kBrandIceBlue
+                                            : Colors.grey),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        Container(
+                      ),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: widget.accentColor,
+                          foregroundColor: _btnFg(widget.accentColor),
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: _rainProbPct >= 40
-                                ? Colors.blue.withOpacity(0.15)
-                                : Colors.green.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Text(
-                            _rainProbPct >= 40
-                                ? 'Rain Alert: $_rainProbPct%'
-                                : 'Rain: $_rainProbPct%',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: _rainProbPct >= 40
-                                  ? Colors.blue.shade700
-                                  : Colors.green.shade700,
-                            ),
-                          ),
+                              horizontal: 10, vertical: 6),
+                          minimumSize: const Size(0, 32),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
                         ),
-                      ],
-                    ),
-                  if (_weatherText.isNotEmpty && _hasSavedHome)
-                    const Divider(height: 14),
-                  if (_hasSavedHome)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Icon(Icons.home_rounded,
-                                  color: widget.accentColor, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${t('away_home')}: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} km' : '...'}',
-                                      style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                    Text(
-                                      (_profile['homeLabel'] ??
-                                              'My Room / Home')
-                                          .toString(),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 11, color: Colors.grey),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: widget.accentColor,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 6),
-                            minimumSize: const Size(0, 32),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10)),
-                          ),
-                          onPressed: () {
-                            final String mode = getGoogleTravelMode(
-                                (_profile['vehicleType'] ?? 'Bike').toString());
-                            openGoogleMapsNav(
-                              (_profile['homeLat'] as num).toDouble(),
-                              (_profile['homeLng'] as num).toDouble(),
-                              travelMode: mode,
-                            );
-                          },
-                          icon: const Icon(Icons.navigation_rounded, size: 15),
-                          label: Text(t('go_home'),
-                              style: const TextStyle(fontSize: 11.5)),
-                        ),
-                      ],
-                    ),
+                        onPressed: () {
+                          final String mode = getGoogleTravelMode(
+                              (_profile['vehicleType'] ?? 'Bike').toString());
+                          openGoogleMapsNav(
+                            (_profile['homeLat'] as num).toDouble(),
+                            (_profile['homeLng'] as num).toDouble(),
+                            travelMode: mode,
+                          );
+                        },
+                        icon: const Icon(Icons.navigation_rounded, size: 15),
+                        label: Text(t('go_home'),
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
+          ),
 
+          // Live Tracking + Speedometer Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -2672,9 +3070,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               borderRadius: BorderRadius.circular(18),
               border: isOverSpeed
                   ? Border.all(color: Colors.red, width: 2.5)
-                  : null,
+                  : (isDark
+                      ? Border.all(color: kBrandNavBlue, width: 1)
+                      : null),
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.14), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -2690,15 +3090,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         child: Column(
                           children: [
                             Text(t('dist'),
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color:
+                                        isDark ? kBrandIceBlue : Colors.grey)),
                             const SizedBox(height: 4),
                             Text(
                               '${_totalKm.toStringAsFixed(2)} km',
                               style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: widget.accentColor),
+                                  color: isDark
+                                      ? kBrandVibrantOrange
+                                      : widget.accentColor),
                             ),
                           ],
                         ),
@@ -2714,15 +3118,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         child: Column(
                           children: [
                             Text(t('dur'),
-                                style: const TextStyle(
-                                    fontSize: 12, color: Colors.grey)),
+                                style: TextStyle(
+                                    fontSize: 12,
+                                    color:
+                                        isDark ? kBrandIceBlue : Colors.grey)),
                             const SizedBox(height: 4),
                             Text(
                               _fmtHMS(_elapsedSec),
                               style: TextStyle(
                                   fontSize: 22,
                                   fontWeight: FontWeight.bold,
-                                  color: widget.accentColor),
+                                  color: isDark
+                                      ? kBrandGoldenYellow
+                                      : widget.accentColor),
                             ),
                           ],
                         ),
@@ -2737,7 +3145,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                   decoration: BoxDecoration(
                     color: isOverSpeed
-                        ? Colors.red.withOpacity(0.14)
+                        ? Colors.red.withOpacity(0.18)
                         : innerColor,
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -2752,12 +3160,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       _miniSpeedItem(
                         '${_maxSpeedKmh.toStringAsFixed(0)} km/h',
                         'Max Speed',
-                        Colors.orange,
+                        kBrandVibrantOrange,
                       ),
                       _miniSpeedItem(
                         '${_avgSpeedKmh.toStringAsFixed(1)} km/h',
                         'Avg Speed',
-                        Colors.teal,
+                        Colors.tealAccent.shade400,
                       ),
                     ],
                   ),
@@ -2766,7 +3174,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 const SizedBox(height: 8),
                 Text(
                   '${t('start_time')}: ${_startTime != null ? DateFormat('hh:mm:ss a').format(_startTime!) : '--:--:--'}',
-                  style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      color: isDark ? kBrandIceBlue : Colors.grey),
                 ),
                 const SizedBox(height: 12),
 
@@ -2779,7 +3189,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           style: ElevatedButton.styleFrom(
                             backgroundColor:
                                 _isTracking ? Colors.red : widget.accentColor,
-                            foregroundColor: Colors.white,
+                            foregroundColor: _isTracking
+                                ? Colors.white
+                                : _btnFg(widget.accentColor),
                             padding: const EdgeInsets.symmetric(horizontal: 10),
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14)),
@@ -2853,14 +3265,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       width: 50,
                       child: ElevatedButton(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green.withOpacity(0.14),
-                          foregroundColor: Colors.green.shade700,
+                          backgroundColor:
+                              kBrandVibrantOrange.withOpacity(0.16),
+                          foregroundColor: kBrandVibrantOrange,
                           padding: EdgeInsets.zero,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
-                            side: BorderSide(
-                                color: Colors.green.shade600, width: 1.5),
+                            side: const BorderSide(
+                                color: kBrandVibrantOrange, width: 1.5),
                           ),
                         ),
                         onPressed: _shareLiveLocationNow,
@@ -2885,8 +3298,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(16),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.06), blurRadius: 8)
+                BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)
               ],
             ),
             child: Row(
@@ -2894,14 +3310,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.indigo,
-                      foregroundColor: Colors.white,
+                      backgroundColor: kBrandNavBlue,
+                      foregroundColor: kBrandPureWhite,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _isMarkingParking ? null : _markParking,
-                    icon: const Icon(Icons.local_parking, size: 18),
+                    icon: const Icon(Icons.local_parking,
+                        size: 18, color: kBrandGoldenYellow),
                     label: Text(_isMarkingParking ? '...' : t('mark_park'),
                         style: const TextStyle(fontSize: 12)),
                   ),
@@ -2910,7 +3327,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.teal,
+                      backgroundColor: Colors.teal.shade700,
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 11),
                       shape: RoundedRectangleBorder(
@@ -2945,9 +3362,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(16),
+                border: isDark
+                    ? Border.all(color: kBrandNavBlue, width: 1)
+                    : null,
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(0.06), blurRadius: 8)
+                      color: Colors.black.withOpacity(0.1), blurRadius: 8)
                 ],
               ),
               child: Column(
@@ -2957,21 +3377,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.currency_rupee_rounded,
-                              color: Colors.green, size: 18),
+                          Icon(Icons.currency_rupee_rounded,
+                              color: widget.accentColor, size: 18),
                           const SizedBox(width: 4),
                           Text(t('cashbook_title'),
                               style: const TextStyle(
                                   fontSize: 13.5, fontWeight: FontWeight.bold)),
                           const SizedBox(width: 4),
-                          const Icon(Icons.chevron_right_rounded,
-                              size: 18, color: Colors.grey),
+                          Icon(Icons.chevron_right_rounded,
+                              size: 18,
+                              color: isDark ? kBrandIceBlue : Colors.grey),
                         ],
                       ),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
+                          backgroundColor: widget.accentColor,
+                          foregroundColor: _btnFg(widget.accentColor),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 6),
                           minimumSize: const Size(0, 30),
@@ -2981,7 +3402,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         onPressed: () => _showAddOrEditEarningDialog(),
                         icon: const Icon(Icons.add_rounded, size: 16),
                         label: Text(t('add_earning'),
-                            style: const TextStyle(fontSize: 11.5)),
+                            style: const TextStyle(
+                                fontSize: 11.5, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -3009,8 +3431,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -3034,7 +3459,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: active ? Colors.white : Colors.grey,
+                              color: active
+                                  ? _btnFg(widget.accentColor)
+                                  : (isDark ? kBrandIceBlue : Colors.grey),
                             ),
                           ),
                         ),
@@ -3077,8 +3504,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -3094,8 +3524,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ? null
                           : _clearAllData,
                       child: Text(t('clear_all'),
-                          style:
-                              const TextStyle(color: Colors.red, fontSize: 12)),
+                          style: const TextStyle(
+                              color: Colors.redAccent, fontSize: 12)),
                     ),
                   ],
                 ),
@@ -3103,7 +3533,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: Text(t('no_trips'),
-                        style: const TextStyle(color: Colors.grey)),
+                        style: TextStyle(
+                            color: isDark ? kBrandIceBlue : Colors.grey)),
                   )
                 else
                   ...filtered.map((item) {
@@ -3133,7 +3564,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           borderRadius: BorderRadius.circular(12),
                           border: Border(
                               left: BorderSide(
-                                  color: widget.accentColor, width: 4)),
+                                  color: kBrandVibrantOrange, width: 4)),
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -3146,11 +3577,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                         fontWeight: FontWeight.bold,
                                         fontSize: 13)),
                                 Text('${item['startStr']} - ${item['endStr']}',
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey)),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? kBrandIceBlue
+                                            : Colors.grey)),
                                 Text(_fmtHMSText(item['durationSec']),
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey)),
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: isDark
+                                            ? kBrandIceBlue
+                                            : Colors.grey)),
                                 const SizedBox(height: 3),
                                 Row(
                                   children: [
@@ -3169,16 +3606,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 Text('${item['distanceKm']} km',
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
-                                        color: widget.accentColor)),
+                                        color: kBrandVibrantOrange)),
                                 const SizedBox(height: 6),
                                 GestureDetector(
                                   onTap: () => _deleteTrip(item['id']),
                                   child: Text(t('delete'),
                                       style: const TextStyle(
-                                          fontSize: 12, color: Colors.red)),
+                                          fontSize: 12,
+                                          color: Colors.redAccent)),
                                 ),
                               ],
                             ),
@@ -3201,7 +3639,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         Text(val,
             style: TextStyle(
                 fontSize: 13, fontWeight: FontWeight.bold, color: col)),
-        Text(lbl, style: const TextStyle(fontSize: 10, color: Colors.grey)),
+        Text(lbl, style: const TextStyle(fontSize: 10, color: kBrandIceBlue)),
       ],
     );
   }
@@ -3249,9 +3687,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: kBrandNavBlue, width: 1),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                      color: Colors.black.withOpacity(0.12), blurRadius: 10)
                 ],
               ),
               child: Column(
@@ -3279,7 +3718,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                             if (phone.isNotEmpty)
                               Text(phone,
                                   style: const TextStyle(
-                                      fontSize: 13, color: Colors.grey)),
+                                      fontSize: 13, color: kBrandIceBlue)),
                             const SizedBox(height: 6),
                             Wrap(
                               spacing: 6,
@@ -3296,11 +3735,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 Chip(
                                   visualDensity: VisualDensity.compact,
                                   backgroundColor:
-                                      Colors.red.withOpacity(0.15),
+                                      Colors.red.withOpacity(0.18),
                                   label: Text('Blood: $bloodGroup',
                                       style: const TextStyle(
                                           fontSize: 11,
-                                          color: Colors.red,
+                                          color: Colors.redAccent,
                                           fontWeight: FontWeight.bold)),
                                 ),
                               ],
@@ -3324,13 +3763,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.teal.withOpacity(0.1),
+                        color: kBrandNavBlue.withOpacity(0.5),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.home_rounded,
-                              color: Colors.teal, size: 18),
+                          Icon(Icons.home_rounded,
+                              color: widget.accentColor, size: 18),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -3349,7 +3788,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: widget.accentColor.withOpacity(0.09),
+                        color: widget.accentColor.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
@@ -3379,13 +3818,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                       decoration: BoxDecoration(
-                        color: Colors.red.withOpacity(0.08),
+                        color: Colors.red.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
                           const Icon(Icons.emergency_rounded,
-                              color: Colors.red, size: 18),
+                              color: Colors.redAccent, size: 18),
                           const SizedBox(width: 8),
                           Text('SOS Contact: $emergPhone',
                               style: const TextStyle(
@@ -3427,7 +3866,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           child: LinearProgressIndicator(
                             value: goalPct,
                             minHeight: 8,
-                            backgroundColor: Colors.grey.withOpacity(0.25),
+                            backgroundColor: kBrandNavBlue,
                             color: widget.accentColor,
                           ),
                         ),
@@ -3444,9 +3883,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: cardColor,
                 borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kBrandNavBlue, width: 1),
                 boxShadow: [
                   BoxShadow(
-                      color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                      color: Colors.black.withOpacity(0.12), blurRadius: 10)
                 ],
               ),
               child: Column(
@@ -3458,7 +3898,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       const Row(
                         children: [
                           Icon(Icons.build_circle_rounded,
-                              color: Colors.orange, size: 20),
+                              color: kBrandVibrantOrange, size: 20),
                           SizedBox(width: 6),
                           Text('Vehicle Service Tracker',
                               style: TextStyle(
@@ -3483,7 +3923,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   const SizedBox(height: 6),
                   Text(
                     'Ridden since last service: ${kmSinceService.toStringAsFixed(1)} / ${serviceInterval.toStringAsFixed(0)} km',
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                    style: const TextStyle(fontSize: 12, color: kBrandIceBlue),
                   ),
                   const SizedBox(height: 8),
                   ClipRRect(
@@ -3491,8 +3931,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     child: LinearProgressIndicator(
                       value: servicePct,
                       minHeight: 8,
-                      backgroundColor: Colors.grey.withOpacity(0.25),
-                      color: servicePct >= 0.9 ? Colors.red : Colors.orange,
+                      backgroundColor: kBrandNavBlue,
+                      color: servicePct >= 0.9
+                          ? Colors.redAccent
+                          : kBrandVibrantOrange,
                     ),
                   ),
                   if (servicePct >= 0.9)
@@ -3502,7 +3944,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         'Service Due Soon! Check engine oil, brakes & battery.',
                         style: TextStyle(
                             fontSize: 11.5,
-                            color: Colors.red,
+                            color: Colors.redAccent,
                             fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -3528,8 +3970,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         decoration: BoxDecoration(
           color: cardColor,
           borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kBrandNavBlue, width: 1),
           boxShadow: [
-            BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+            BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
           ],
         ),
         child: Column(
@@ -3566,7 +4009,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     hasPhoto
                         ? 'Cropped Rider Photo Selected'
                         : 'Default Rider Photo Active (Tap below to crop & set)',
-                    style: const TextStyle(fontSize: 11.5, color: Colors.grey),
+                    style:
+                        const TextStyle(fontSize: 11.5, color: kBrandIceBlue),
                   ),
                   const SizedBox(height: 8),
                   Row(
@@ -3599,7 +4043,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               decoration: BoxDecoration(
                 color: innerColor,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: widget.accentColor.withOpacity(0.3)),
+                border: Border.all(color: widget.accentColor.withOpacity(0.35)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -3621,17 +4065,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.teal,
-                        foregroundColor: Colors.white,
+                        backgroundColor: widget.accentColor,
+                        foregroundColor: _btnFg(widget.accentColor),
                       ),
                       onPressed:
                           _isSavingHome ? null : _setCurrentLocationAsHome,
                       icon: const Icon(Icons.my_location_rounded, size: 18),
-                      label: Text(_isSavingHome
-                          ? 'Locking GPS...'
-                          : (_hasSavedHome
-                              ? 'Update Current Location as Home/Room'
-                              : 'Set Current Location as Home/Room')),
+                      label: Text(
+                        _isSavingHome
+                            ? 'Locking GPS...'
+                            : (_hasSavedHome
+                                ? 'Update Current Location as Home/Room'
+                                : 'Set Current Location as Home/Room'),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
                     ),
                   ),
                 ],
@@ -3659,7 +4106,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 12),
             const Text('Select Vehicle Type',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
+                style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 7,
@@ -3669,7 +4116,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 return ChoiceChip(
                   avatar: Icon(getVehicleIcon(v),
                       size: 15,
-                      color: selected ? widget.accentColor : Colors.grey),
+                      color:
+                          selected ? widget.accentColor : kBrandInactiveNav),
                   label: Text(v, style: const TextStyle(fontSize: 12)),
                   selected: selected,
                   selectedColor: widget.accentColor.withOpacity(0.25),
@@ -3747,7 +4195,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
-                  color: widget.accentColor.withOpacity(0.1),
+                  color: widget.accentColor.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -3762,7 +4210,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ],
 
             const Text('Blood Group (Used in SOS)',
-                style: TextStyle(fontSize: 12, color: Colors.grey)),
+                style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -3772,7 +4220,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                 return ChoiceChip(
                   label: Text(bg, style: const TextStyle(fontSize: 12)),
                   selected: selected,
-                  selectedColor: Colors.red.withOpacity(0.22),
+                  selectedColor: Colors.red.withOpacity(0.25),
                   onSelected: (_) =>
                       setState(() => _profile['bloodGroup'] = bg),
                 );
@@ -3784,7 +4232,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'Emergency Contact Number (Family/Friend)',
-                prefixIcon: Icon(Icons.emergency_rounded, color: Colors.red),
+                prefixIcon:
+                    Icon(Icons.emergency_rounded, color: Colors.redAccent),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -3832,7 +4281,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: widget.accentColor,
-                  foregroundColor: Colors.white,
+                  foregroundColor: _btnFg(widget.accentColor),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
@@ -3859,8 +4308,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -3994,8 +4446,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   leading: Icon(isDark ? Icons.dark_mode : Icons.light_mode,
                       color: widget.accentColor),
                   title: Text(t('theme_title')),
-                  subtitle:
-                      Text(isDark ? 'Dark Mode Active' : 'Light Mode Active'),
+                  subtitle: Text(
+                      isDark ? 'Midnight Navy (Brand)' : 'Light Mode Active'),
                   trailing: Switch(
                     value: isDark,
                     onChanged: (_) =>
@@ -4025,7 +4477,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               ? [
                                   BoxShadow(
                                       color: kAccentColors[idx]
-                                          .withOpacity(0.5),
+                                          .withOpacity(0.55),
                                       blurRadius: 6)
                                 ]
                               : null,
@@ -4036,8 +4488,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               : null,
                         ),
                         child: selected
-                            ? const Icon(Icons.check,
-                                color: Colors.white, size: 16)
+                            ? Icon(Icons.check,
+                                color: _btnFg(kAccentColors[idx]), size: 16)
                             : null,
                       ),
                     );
@@ -4074,8 +4526,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -4092,15 +4547,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   title: Text(t('check_update')),
                   subtitle: const Text('Current: $kAppVersion'),
                   trailing: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: _btnFg(widget.accentColor),
+                    ),
                     onPressed: () => _checkForAppUpdate(manual: true),
-                    child: const Text('Check'),
+                    child: const Text('Check',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                   ),
                 ),
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.delete_forever_rounded,
-                      color: Colors.red),
+                      color: Colors.redAccent),
                   title: Text(t('clear_all')),
                   subtitle: const Text(
                       'Deletes all trips & parking from app and device backup'),
@@ -4109,7 +4569,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         ? null
                         : _clearAllData,
                     child: Text(t('confirm'),
-                        style: const TextStyle(color: Colors.red)),
+                        style: const TextStyle(color: Colors.redAccent)),
                   ),
                 ),
               ],
@@ -4122,8 +4582,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(18),
+              border: isDark
+                  ? Border.all(color: kBrandNavBlue, width: 1)
+                  : null,
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 10)
+                BoxShadow(color: Colors.black.withOpacity(0.12), blurRadius: 10)
               ],
             ),
             child: Column(
@@ -4144,7 +4607,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style:
                         TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                 const Text(kAppVersion,
-                    style: TextStyle(fontSize: 12, color: Colors.grey)),
+                    style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
                 const SizedBox(height: 18),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -4185,8 +4648,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   height: 46,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF5F259F),
-                      foregroundColor: Colors.white,
+                      backgroundColor: kBrandGoldenYellow,
+                      foregroundColor: kBrandMidnightNavy,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14)),
                     ),
@@ -4227,7 +4690,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               children: [
                 Text(
                   km > 0 ? km.toStringAsFixed(km >= 10 ? 0 : 1) : '',
-                  style: const TextStyle(fontSize: 9, color: Colors.grey),
+                  style: const TextStyle(fontSize: 9, color: kBrandIceBlue),
                 ),
                 const SizedBox(height: 3),
                 Container(
@@ -4235,8 +4698,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   height: barHeight,
                   decoration: BoxDecoration(
                     color: km > 0
-                        ? widget.accentColor
-                        : Colors.grey.withOpacity(0.25),
+                        ? kBrandVibrantOrange
+                        : kBrandNavBlue.withOpacity(0.5),
                     borderRadius: BorderRadius.circular(5),
                   ),
                 ),
@@ -4245,7 +4708,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w600,
-                        color: Colors.grey)),
+                        color: kBrandIceBlue)),
               ],
             ),
           );
@@ -4268,7 +4731,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     fontWeight: FontWeight.bold,
                     color: widget.accentColor)),
             const SizedBox(height: 2),
-            Text(lbl, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            Text(lbl,
+                style: const TextStyle(fontSize: 11, color: kBrandIceBlue)),
           ],
         ),
       ),
@@ -4319,7 +4783,7 @@ class _ImageCropDialogState extends State<_ImageCropDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           const Text('Pinch to zoom & drag to fit your face inside the circle:',
-              style: TextStyle(fontSize: 12, color: Colors.grey)),
+              style: TextStyle(fontSize: 12, color: kBrandIceBlue)),
           const SizedBox(height: 14),
           ClipOval(
             child: RepaintBoundary(
@@ -4345,11 +4809,12 @@ class _ImageCropDialogState extends State<_ImageCropDialog> {
             child: const Text('Cancel')),
         ElevatedButton.icon(
           style: ElevatedButton.styleFrom(
-              backgroundColor: widget.accentColor,
-              foregroundColor: Colors.white),
+              backgroundColor: kBrandGoldenYellow,
+              foregroundColor: kBrandMidnightNavy),
           onPressed: _saving ? null : _captureCropped,
           icon: const Icon(Icons.check_rounded, size: 18),
-          label: Text(_saving ? 'Saving...' : 'Crop & Set'),
+          label: Text(_saving ? 'Saving...' : 'Crop & Set',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
         ),
       ],
     );
@@ -4422,14 +4887,15 @@ class _CashbookScreenState extends State<_CashbookScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Earnings & Cashbook')),
       floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
+        backgroundColor: kBrandGoldenYellow,
+        foregroundColor: kBrandMidnightNavy,
         onPressed: () {
           widget.onAdd();
           setState(() {});
         },
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Earning'),
+        label: const Text('Add Earning',
+            style: TextStyle(fontWeight: FontWeight.bold)),
       ),
       body: Padding(
         padding: const EdgeInsets.all(16),
@@ -4446,7 +4912,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
                         color: active
-                            ? widget.accentColor
+                            ? kBrandGoldenYellow
                             : Theme.of(context).cardColor,
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -4456,7 +4922,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: active ? Colors.white : Colors.grey,
+                          color: active ? kBrandMidnightNavy : kBrandIceBlue,
                         ),
                       ),
                     ),
@@ -4476,11 +4942,11 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
                         _stat('₹${totalCod.toStringAsFixed(0)}', 'COD Cash',
-                            Colors.blue),
+                            kBrandGoldenYellow),
                         _stat('₹${totalOnline.toStringAsFixed(0)}',
-                            'Online Pay', Colors.purple),
+                            'Online Pay', Colors.lightBlueAccent),
                         _stat('₹${fuelCost.toStringAsFixed(0)}', 'Fuel/Charge',
-                            Colors.orange),
+                            kBrandVibrantOrange),
                       ],
                     ),
                     const Divider(height: 20),
@@ -4495,8 +4961,9 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                           style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
-                              color:
-                                  netProfit >= 0 ? Colors.green : Colors.red),
+                              color: netProfit >= 0
+                                  ? Colors.greenAccent
+                                  : Colors.redAccent),
                         ),
                       ],
                     ),
@@ -4509,7 +4976,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
               child: filteredEarnings.isEmpty
                   ? const Center(
                       child: Text('No earnings added for this period.',
-                          style: TextStyle(color: Colors.grey)))
+                          style: TextStyle(color: kBrandIceBlue)))
                   : ListView.builder(
                       itemCount: filteredEarnings.length,
                       itemBuilder: (_, i) {
@@ -4523,9 +4990,10 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             leading: CircleAvatar(
-                              backgroundColor: Colors.green.withOpacity(0.15),
+                              backgroundColor:
+                                  kBrandGoldenYellow.withOpacity(0.18),
                               child: const Icon(Icons.currency_rupee_rounded,
-                                  color: Colors.green),
+                                  color: kBrandGoldenYellow),
                             ),
                             title: Text(
                               'COD: ₹${cod.toStringAsFixed(0)}  •  Online: ₹${onl.toStringAsFixed(0)}',
@@ -4541,7 +5009,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                               children: [
                                 IconButton(
                                   icon: const Icon(Icons.edit_rounded,
-                                      size: 19, color: Colors.blue),
+                                      size: 19, color: kBrandGoldenYellow),
                                   onPressed: () {
                                     widget.onEdit(item);
                                     setState(() {});
@@ -4549,7 +5017,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline_rounded,
-                                      size: 20, color: Colors.red),
+                                      size: 20, color: Colors.redAccent),
                                   onPressed: () {
                                     widget.onDelete(item['id']);
                                     setState(() {});
@@ -4575,7 +5043,7 @@ class _CashbookScreenState extends State<_CashbookScreen> {
             style:
                 TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c)),
         const SizedBox(height: 2),
-        Text(lbl, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+        Text(lbl, style: const TextStyle(fontSize: 11, color: kBrandIceBlue)),
       ],
     );
   }
@@ -4621,7 +5089,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       'label': 'Petrol Pump',
       'search': 'Petrol Pump',
       'icon': Icons.local_gas_station_rounded,
-      'color': Color(0xFFEA580C),
+      'color': Color(0xFFFF9700),
     },
     {
       'id': 'charging',
@@ -4737,7 +5205,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -4797,7 +5265,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -4997,7 +5465,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
     final IconData catIcon = _customSearchLabel.isNotEmpty
         ? Icons.place_rounded
         : (cat['icon'] as IconData);
-    final cardColor = widget.isDark ? const Color(0xFF1E293B) : Colors.white;
+    final cardColor = widget.isDark ? kBrandDeepRoyalBlue : Colors.white;
 
     final List<Marker> markers = [];
     if (_userLat != null && _userLng != null) {
@@ -5008,7 +5476,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
           height: 44,
           child: Container(
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.22),
+              color: kBrandGoldenYellow.withOpacity(0.28),
               shape: BoxShape.circle,
             ),
             child: Center(
@@ -5016,9 +5484,9 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: Colors.blue.shade700,
+                  color: kBrandGoldenYellow,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
+                  border: Border.all(color: kBrandMidnightNavy, width: 3),
                 ),
               ),
             ),
@@ -5038,9 +5506,11 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
             onTap: () => setState(() => _tappedPlace = p),
             child: Container(
               decoration: BoxDecoration(
-                color: isSelected ? Colors.black87 : catColor,
+                color: isSelected ? kBrandMidnightNavy : catColor,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2.5),
+                border: Border.all(
+                    color: isSelected ? kBrandGoldenYellow : Colors.white,
+                    width: 2.5),
                 boxShadow: [
                   BoxShadow(
                       color: Colors.black.withOpacity(0.35), blurRadius: 5)
@@ -5180,7 +5650,8 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                           SizedBox(
                               width: 14,
                               height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: kBrandGoldenYellow)),
                           SizedBox(width: 8),
                           Text('Finding nearest...',
                               style: TextStyle(fontSize: 12)),
@@ -5237,8 +5708,8 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                     FloatingActionButton.small(
                       heroTag: 'mapStyleBtn',
                       tooltip: 'Switch Google / Street Map',
-                      backgroundColor: Colors.white,
-                      foregroundColor: Colors.black87,
+                      backgroundColor: kBrandMidnightNavy,
+                      foregroundColor: kBrandGoldenYellow,
                       onPressed: () =>
                           setState(() => _useGoogleTiles = !_useGoogleTiles),
                       child: Icon(_useGoogleTiles
@@ -5248,8 +5719,8 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                     const SizedBox(height: 8),
                     FloatingActionButton.small(
                       heroTag: 'recenterBtn',
-                      backgroundColor: Colors.white,
-                      foregroundColor: catColor,
+                      backgroundColor: kBrandMidnightNavy,
+                      foregroundColor: kBrandGoldenYellow,
                       onPressed: () {
                         if (_userLat != null && _userLng != null) {
                           _mapCtrl.move(LatLng(_userLat!, _userLng!), 15.5);
@@ -5274,7 +5745,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(20)),
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8)
+                BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 8)
               ],
             ),
             child: Column(
@@ -5318,7 +5789,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                                     ? 'Finding nearest $activeTitle...'
                                     : 'No $activeTitle mapped nearby.',
                                 style: const TextStyle(
-                                    fontSize: 12.5, color: Colors.grey),
+                                    fontSize: 12.5, color: kBrandIceBlue),
                               ),
                               if (!_loading &&
                                   _userLat != null &&
@@ -5350,7 +5821,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
                               },
                               leading: CircleAvatar(
                                 radius: 17,
-                                backgroundColor: catColor.withOpacity(0.15),
+                                backgroundColor: catColor.withOpacity(0.18),
                                 child: Icon(catIcon, color: catColor, size: 18),
                               ),
                               title: Text(
@@ -5446,7 +5917,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.1.3');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.2');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -5503,7 +5974,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': famPhone,
         'mapQuery': '',
         'icon': Icons.contact_phone_rounded,
-        'color': Colors.purple.shade700,
+        'color': Colors.purple.shade400,
       });
     }
 
@@ -5514,7 +5985,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': '911',
         'mapQuery': 'Police Station',
         'icon': Icons.local_police_rounded,
-        'color': Colors.blue.shade700,
+        'color': Colors.blue.shade600,
       });
       return list;
     } else if (_countryCode == 'GB') {
@@ -5524,7 +5995,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': '999',
         'mapQuery': 'Police Station',
         'icon': Icons.local_police_rounded,
-        'color': Colors.blue.shade700,
+        'color': Colors.blue.shade600,
       });
       return list;
     }
@@ -5544,7 +6015,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': '100',
         'mapQuery': 'Police Station',
         'icon': Icons.local_police_rounded,
-        'color': Colors.blue.shade700,
+        'color': Colors.blue.shade600,
       },
       {
         'title': 'Nearest Ambulance / Hospital',
@@ -5560,7 +6031,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': '101',
         'mapQuery': 'Fire Station',
         'icon': Icons.local_fire_department_rounded,
-        'color': Colors.deepOrange,
+        'color': kBrandVibrantOrange,
       },
       {
         'title': 'National Emergency & Road Accident',
@@ -5570,7 +6041,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         'number': '112',
         'mapQuery': 'Traffic Police',
         'icon': Icons.support_agent_rounded,
-        'color': Colors.teal.shade700,
+        'color': Colors.teal.shade600,
       },
     ]);
     return list;
@@ -5592,7 +6063,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
             width: 40,
             height: 4,
             decoration: BoxDecoration(
-              color: Colors.grey.withOpacity(0.4),
+              color: kBrandInactiveNav.withOpacity(0.4),
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -5601,7 +6072,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(Icons.emergency_share_rounded,
-                  color: Colors.red.shade600, size: 26),
+                  color: Colors.red.shade500, size: 26),
               const SizedBox(width: 8),
               const Text('Emergency SOS Contacts',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -5612,14 +6083,14 @@ class _SosSheetContentState extends State<_SosSheetContent> {
             width: double.infinity,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.red.withOpacity(0.08),
+              color: Colors.red.withOpacity(0.12),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.red.withOpacity(0.3)),
+              border: Border.all(color: Colors.red.withOpacity(0.35)),
             ),
             child: Row(
               children: [
                 const Icon(Icons.my_location_rounded,
-                    color: Colors.red, size: 18),
+                    color: Colors.redAccent, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -5644,7 +6115,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                 child: Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: (c['color'] as Color).withOpacity(0.15),
+                      backgroundColor: (c['color'] as Color).withOpacity(0.18),
                       child: Icon(c['icon'] as IconData,
                           color: c['color'] as Color),
                     ),
@@ -5658,7 +6129,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                                   fontSize: 13.5, fontWeight: FontWeight.bold)),
                           Text(c['subtitle'],
                               style: const TextStyle(
-                                  fontSize: 11.5, color: Colors.grey)),
+                                  fontSize: 11.5, color: kBrandIceBlue)),
                         ],
                       ),
                     ),
@@ -5666,7 +6137,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
                       IconButton(
                         tooltip: 'Nearest on Map',
                         icon: const Icon(Icons.near_me_rounded,
-                            color: Colors.indigo),
+                            color: kBrandGoldenYellow),
                         onPressed: () =>
                             openNearestPlaceSearch(mQuery, _lat!, _lng!),
                       ),
@@ -5734,10 +6205,12 @@ Widget _build3DPin(
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
-            color: Colors.black87, borderRadius: BorderRadius.circular(6)),
+            color: kBrandMidnightNavy, borderRadius: BorderRadius.circular(6)),
         child: Text(label,
             style: const TextStyle(
-                color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
+                color: kBrandGoldenYellow,
+                fontSize: 9,
+                fontWeight: FontWeight.bold)),
       ),
       const SizedBox(height: 2),
       Container(
@@ -5770,11 +6243,10 @@ Widget _buildStopDot(String timeLabel) {
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
         decoration: BoxDecoration(
-            color: Colors.orange.shade900,
-            borderRadius: BorderRadius.circular(5)),
+            color: kBrandMidnightNavy, borderRadius: BorderRadius.circular(5)),
         child: Text(timeLabel,
             style: const TextStyle(
-                color: Colors.white,
+                color: kBrandVibrantOrange,
                 fontSize: 8.5,
                 fontWeight: FontWeight.bold)),
       ),
@@ -5783,7 +6255,7 @@ Widget _buildStopDot(String timeLabel) {
         width: 14,
         height: 14,
         decoration: BoxDecoration(
-          color: Colors.orange,
+          color: kBrandVibrantOrange,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 2.5),
           boxShadow: [
@@ -5802,11 +6274,12 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: kBrandMidnightNavy,
         shape: BoxShape.circle,
+        border: Border.all(color: kBrandGoldenYellow, width: 1.5),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withOpacity(0.25),
+              color: Colors.black.withOpacity(0.3),
               blurRadius: 6,
               offset: const Offset(0, 2))
         ],
@@ -5816,14 +6289,14 @@ Widget _buildCompassButton(double rotationDeg, VoidCallback onResetNorth) {
         child: const Stack(
           alignment: Alignment.center,
           children: [
-            Icon(Icons.explore_rounded, color: Color(0xFF1E293B), size: 28),
+            Icon(Icons.explore_rounded, color: kBrandPureWhite, size: 28),
             Positioned(
               top: 3,
               child: Text('N',
                   style: TextStyle(
                       fontSize: 8,
                       fontWeight: FontWeight.w900,
-                      color: Colors.red)),
+                      color: kBrandGoldenYellow)),
             ),
           ],
         ),
@@ -5901,7 +6374,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
         actions: [
           IconButton(
             tooltip: 'Share Live Location',
-            icon: const Icon(Icons.share_location_rounded, color: Colors.green),
+            icon: const Icon(Icons.share_location_rounded,
+                color: kBrandGoldenYellow),
             onPressed: widget.onShareLive,
           ),
         ],
@@ -5923,7 +6397,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           if (points.isEmpty) {
             return const Center(
               child: Text('Start your journey to see live route on map.',
-                  style: TextStyle(color: Colors.grey)),
+                  style: TextStyle(color: kBrandIceBlue)),
             );
           }
 
@@ -5947,8 +6421,8 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                 width: 60,
                 height: 58,
                 child: _build3DPin(
-                  topColor: const Color(0xFF6366F1),
-                  bottomColor: const Color(0xFF312E81),
+                  topColor: kBrandNavBlue,
+                  bottomColor: kBrandMidnightNavy,
                   icon: getParkingIcon(pk['type']),
                   label: pk['time'] ?? 'PARK',
                 ),
@@ -5980,15 +6454,16 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                 angle: arrowRad,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: kBrandMidnightNavy,
                     shape: BoxShape.circle,
+                    border: Border.all(color: kBrandGoldenYellow, width: 2),
                     boxShadow: [
                       BoxShadow(
-                          color: Colors.black.withOpacity(0.3), blurRadius: 5)
+                          color: Colors.black.withOpacity(0.35), blurRadius: 5)
                     ],
                   ),
                   child: const Icon(Icons.navigation_rounded,
-                      color: kArrowColor, size: 32),
+                      color: kBrandGoldenYellow, size: 30),
                 ),
               ),
             ),
@@ -6049,11 +6524,11 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                             heroTag: 'headingLockBtn',
                             tooltip: 'Follow Phone Direction',
                             backgroundColor: _followPhoneHeading
-                                ? widget.accentColor
-                                : Colors.white,
+                                ? kBrandGoldenYellow
+                                : kBrandMidnightNavy,
                             foregroundColor: _followPhoneHeading
-                                ? Colors.white
-                                : Colors.black87,
+                                ? kBrandMidnightNavy
+                                : kBrandPureWhite,
                             onPressed: () {
                               setState(() =>
                                   _followPhoneHeading = !_followPhoneHeading);
@@ -6077,20 +6552,20 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
                     Text('${km.toStringAsFixed(2)} km',
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: kBrandVibrantOrange)),
                     Text('$h:$m:$s',
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: kBrandGoldenYellow)),
                     const Text('LIVE',
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: Colors.red)),
+                            color: Colors.redAccent)),
                   ],
                 ),
               ),
@@ -6304,8 +6779,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             width: 60,
             height: 58,
             child: _build3DPin(
-              topColor: const Color(0xFF6366F1),
-              bottomColor: const Color(0xFF312E81),
+              topColor: kBrandNavBlue,
+              bottomColor: kBrandMidnightNavy,
               icon: getParkingIcon(pk['type']),
               label: pk['time'] ?? 'PARK',
             ),
@@ -6353,7 +6828,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             height: 44,
             child: Transform.rotate(
               angle: angle,
-              child: const Icon(Icons.navigation, color: kArrowColor, size: 36),
+              child: const Icon(Icons.navigation,
+                  color: kBrandGoldenYellow, size: 36),
             ),
           ),
         );
@@ -6368,8 +6844,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             TextButton.icon(
               onPressed: () =>
                   _showNavigateDialog(context, _allPoints.first, _allPoints.last),
-              icon: const Icon(Icons.navigation_rounded),
-              label: const Text('Navigate'),
+              icon: const Icon(Icons.navigation_rounded,
+                  color: kBrandGoldenYellow),
+              label: const Text('Navigate',
+                  style: TextStyle(color: kBrandGoldenYellow)),
             ),
         ],
       ),
@@ -6378,11 +6856,14 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
               padding: const EdgeInsets.only(bottom: 132),
               child: FloatingActionButton.extended(
                 onPressed: _togglePreview,
-                backgroundColor: _isPlaying ? Colors.red : widget.accentColor,
-                foregroundColor: Colors.white,
+                backgroundColor:
+                    _isPlaying ? Colors.red : kBrandGoldenYellow,
+                foregroundColor:
+                    _isPlaying ? Colors.white : kBrandMidnightNavy,
                 icon: Icon(
                     _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
-                label: Text(_isPlaying ? 'Pause' : 'Preview'),
+                label: Text(_isPlaying ? 'Pause' : 'Preview',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             )
           : null,
@@ -6392,7 +6873,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             child: _allPoints.isEmpty
                 ? Center(
                     child: Text(widget.noRouteMsg,
-                        style: const TextStyle(color: Colors.grey)))
+                        style: const TextStyle(color: kBrandIceBlue)))
                 : Stack(
                     children: [
                       FlutterMap(
@@ -6440,9 +6921,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: widget.accentColor.withOpacity(0.1),
+                color: kBrandMidnightNavy,
                 border: Border(
-                  top: BorderSide(color: widget.accentColor.withOpacity(0.25)),
+                  top: BorderSide(color: kBrandGoldenYellow.withOpacity(0.35)),
                 ),
               ),
               child: Row(
@@ -6454,9 +6935,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: kArrowColor)),
+                              color: kBrandGoldenYellow)),
                       const Text('Covered KM',
-                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          style:
+                              TextStyle(fontSize: 11, color: kBrandIceBlue)),
                     ],
                   ),
                   Column(
@@ -6465,9 +6947,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: kArrowColor)),
+                              color: kBrandGoldenYellow)),
                       const Text('Elapsed Time',
-                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          style:
+                              TextStyle(fontSize: 11, color: kBrandIceBlue)),
                     ],
                   ),
                   Column(
@@ -6476,9 +6959,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: kRouteLineColor)),
+                              color: kBrandVibrantOrange)),
                       const Text('At Time',
-                          style: TextStyle(fontSize: 11, color: Colors.grey)),
+                          style:
+                              TextStyle(fontSize: 11, color: kBrandIceBlue)),
                     ],
                   ),
                 ],
@@ -6494,23 +6978,23 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 Column(
                   children: [
                     Text('${widget.trip['distanceKm']} km',
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: kBrandVibrantOrange)),
                     const Text('Total Distance',
-                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                        style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
                 ),
                 Column(
                   children: [
                     Text(widget.durationText,
-                        style: TextStyle(
+                        style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: kBrandGoldenYellow)),
                     const Text('Total Duration',
-                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                        style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
                 ),
                 Column(
@@ -6519,9 +7003,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: Colors.orange)),
+                            color: kBrandVibrantOrange)),
                     const Text('Stops',
-                        style: TextStyle(fontSize: 11.5, color: Colors.grey)),
+                        style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
                 ),
               ],
