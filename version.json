@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.2.1",
+  "latest_version": "2.2.2",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Single-line Start/Finish Button + Drag-to-X Dismissible Bubble",
-    "Live Speedometer (Current/Max/Avg) + Over-Speed Voice Alert & Rain Forecast",
-    "Home / Room Location Setter with Live Shortest Road Distance & Go Home"
+    "Official Midnight Navy, Royal Blue & Golden Yellow Brand Theme",
+    "Animated Brand Splash Screen with Journey Tracker Logo",
+    "GPS Location-Named Weather Card with Manual Refresh Button"
   ]
 }
