@@ -34,7 +34,7 @@ jobs:
             git push
           fi
 
-      - name: Generate Android Project, Permissions, Messenger-Style Bubble & Signing
+      - name: Generate Android Project, Permissions, 3-Line Brand Bubble & Signing
         run: |
           flutter create --org com.rijude --project-name journey_tracker .
           cp release.jks android/app/release.jks
@@ -53,6 +53,11 @@ jobs:
           import android.net.Uri
           import android.os.Build
           import android.provider.Settings
+          import android.text.SpannableStringBuilder
+          import android.text.Spanned
+          import android.text.style.ForegroundColorSpan
+          import android.text.style.RelativeSizeSpan
+          import android.text.style.StyleSpan
           import android.view.Gravity
           import android.view.MotionEvent
           import android.view.View
@@ -94,10 +99,13 @@ jobs:
                               result.success(true)
                           }
                           "showBubble" -> {
-                              val text = call.argument<String>("text") ?: "0.0 km"
-                              val colorHex = call.argument<String>("color") ?: "#0284C7"
+                              val homeText = call.argument<String>("homeText") ?: "Home: --"
+                              val kmVal = call.argument<String>("kmVal") ?: "0.00"
+                              val speedText = call.argument<String>("speedText") ?: "0 km/h"
+                              val bgHex = call.argument<String>("bgColor") ?: "#09275C"
+                              val accentHex = call.argument<String>("accentColor") ?: "#FFD21F"
                               if (!userDismissedBubble) {
-                                  showOrUpdateBubble(text, colorHex)
+                                  showOrUpdateBubble(homeText, kmVal, speedText, bgHex, accentHex)
                               }
                               result.success(true)
                           }
@@ -110,15 +118,58 @@ jobs:
                   }
               }
 
-              private fun showOrUpdateBubble(text: String, colorHex: String) {
+              private fun formatBubbleSpannable(homeText: String, kmVal: String, speedText: String, accentColorInt: Int): SpannableStringBuilder {
+                  val ssb = SpannableStringBuilder()
+                  // Line 1: Home distance (small ice-blue)
+                  val s1 = ssb.length
+                  ssb.append(homeText + "\n")
+                  val e1 = ssb.length
+                  ssb.setSpan(RelativeSizeSpan(0.68f), s1, e1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(ForegroundColorSpan(Color.parseColor("#DCE6F7")), s1, e1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                  // Line 2: Running KM (large bold white + smaller KM unit)
+                  val s2 = ssb.length
+                  ssb.append(kmVal)
+                  val e2 = ssb.length
+                  ssb.setSpan(RelativeSizeSpan(1.42f), s2, e2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(StyleSpan(Typeface.BOLD), s2, e2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(ForegroundColorSpan(Color.WHITE), s2, e2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                  val sUnit = ssb.length
+                  ssb.append(" KM\n")
+                  val eUnit = ssb.length
+                  ssb.setSpan(RelativeSizeSpan(0.75f), sUnit, eUnit, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(StyleSpan(Typeface.BOLD), sUnit, eUnit, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(ForegroundColorSpan(Color.WHITE), sUnit, eUnit, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                  // Line 3: Live Speed (accent highlight color)
+                  val s3 = ssb.length
+                  ssb.append(speedText)
+                  val e3 = ssb.length
+                  ssb.setSpan(RelativeSizeSpan(0.84f), s3, e3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(StyleSpan(Typeface.BOLD), s3, e3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                  ssb.setSpan(ForegroundColorSpan(accentColorInt), s3, e3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+
+                  return ssb
+              }
+
+              private fun showOrUpdateBubble(homeText: String, kmVal: String, speedText: String, bgHex: String, accentHex: String) {
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) return
                   runOnUiThread {
+                      val accentInt = try { Color.parseColor(accentHex) } catch (_: Exception) { Color.parseColor("#FFD21F") }
+                      val bgInt = try { Color.parseColor(bgHex) } catch (_: Exception) { Color.parseColor("#09275C") }
+                      val density = resources.displayMetrics.density
+
                       if (bubbleView != null) {
-                          bubbleView?.text = text
+                          bubbleView?.text = formatBubbleSpannable(homeText, kmVal, speedText, accentInt)
+                          (bubbleView?.background as? GradientDrawable)?.apply {
+                              setColor(bgInt)
+                              setStroke((3.2f * density).toInt(), accentInt)
+                          }
                           return@runOnUiThread
                       }
+
                       windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                      val density = resources.displayMetrics.density
 
                       val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                           WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -127,7 +178,6 @@ jobs:
                           WindowManager.LayoutParams.TYPE_PHONE
                       }
 
-                      // Bottom Cross (X) Dismiss Target
                       val closeTv = TextView(this).apply {
                           this.text = "✕"
                           setTextColor(Color.WHITE)
@@ -158,18 +208,17 @@ jobs:
                       }
 
                       val tv = TextView(this).apply {
-                          this.text = text
-                          setTextColor(Color.WHITE)
-                          textSize = 11f
-                          typeface = Typeface.DEFAULT_BOLD
+                          this.text = formatBubbleSpannable(homeText, kmVal, speedText, accentInt)
+                          textSize = 11.5f
                           gravity = Gravity.CENTER
-                          val sizePx = (66 * density).toInt()
+                          setLineSpacing(0f, 0.95f)
+                          val sizePx = (78 * density).toInt()
                           width = sizePx
                           height = sizePx
                           background = GradientDrawable().apply {
                               shape = GradientDrawable.OVAL
-                              try { setColor(Color.parseColor(colorHex)) } catch (_: Exception) { setColor(Color.parseColor("#0284C7")) }
-                              setStroke((3 * density).toInt(), Color.WHITE)
+                              setColor(bgInt)
+                              setStroke((3.2f * density).toInt(), accentInt)
                           }
                           elevation = 14f
                       }
@@ -225,7 +274,6 @@ jobs:
                                   closeTv.visibility = View.GONE
                                   val screenH = resources.displayMetrics.heightPixels
                                   if (moved && event.rawY > screenH - (130 * density)) {
-                                      // Dismissed via X button; background tracking continues!
                                       userDismissedBubble = true
                                       removeBubble()
                                   } else if (!moved) {
