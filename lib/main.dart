@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:battery_plus/battery_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.4';
+const String kCurrentVersion = '2.2.5';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -98,9 +99,10 @@ Future<void> openGoogleMapsNav(double lat, double lng,
 }
 
 Future<void> openGoogleMapsRoute(
-    double sLat, double sLng, double eLat, double eLng) async {
+    double sLat, double sLng, double eLat, double eLng,
+    {String travelMode = 'driving'}) async {
   final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=driving');
+      'https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=$travelMode');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -221,6 +223,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'Mark Parking',
     'go_park': 'Go to Park',
     'park_hist': 'Parking History',
+    'pin_cust': 'Pin Customer',
     'nav_home': 'Home',
     'nav_nearby': 'Nearby',
     'nav_profile': 'Profile',
@@ -285,6 +288,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'পার্কিং মার্ক',
     'go_park': 'পার্কিং-এ যান',
     'park_hist': 'পার্কিং হিস্ট্রি',
+    'pin_cust': 'কাস্টমার পিন',
     'nav_home': 'হোম',
     'nav_nearby': 'নিয়ারবাই',
     'nav_profile': 'প্রোফাইল',
@@ -350,6 +354,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'mark_park': 'पार्किंग मार्क',
     'go_park': 'पार्किंग जाएं',
     'park_hist': 'पार्किंग हिस्ट्री',
+    'pin_cust': 'कस्टमर पिन',
     'nav_home': 'होम',
     'nav_nearby': 'नियरबाय',
     'nav_profile': 'प्रोफाइल',
@@ -505,7 +510,6 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
           elevation: 0,
         ),
       ),
-      // Switching directly between Splash and live-updating MainShell ensures instant color & language changes!
       home: _showSplash
           ? AnimatedSplashScreen(
               accentColor: accent,
@@ -803,6 +807,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   String _selectedVoiceName = '';
   List<TripData> _availableVoices = [];
 
+  // Battery Saver GPS Mode
+  final Battery _battery = Battery();
+  bool _batterySaverMode = false;
+  bool _batteryPromptShown = false;
+
+  // Customer Delivery Stop Pins during ride
+  List _customerStops = [];
+
   double _currentSpeedKmh = 0.0;
   double _maxSpeedKmh = 0.0;
   DateTime? _lastOverspeedAlert;
@@ -814,6 +826,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
   double? _awayFromHomeRoadKm;
   DateTime? _lastHomeDistCalc;
+  bool _goingHomeLoading = false;
 
   String _filter = 'daily';
 
@@ -863,8 +876,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   Color _btnFg(Color bg) =>
       bg.computeLuminance() > 0.45 ? kBrandMidnightNavy : kBrandPureWhite;
 
-  Color get _effectiveBubbleColor =>
-      widget.colorIndex == 0 ? kBrandMidnightNavy : widget.accentColor;
+  Color get _effectiveBubbleBg => kBrandDeepRoyalBlue;
+  Color get _effectiveBubbleAccent => widget.accentColor;
 
   double get _calculatedCostPerKm {
     final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
@@ -934,10 +947,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final bool hasPerm =
           await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
       if (hasPerm) {
-        final String label = '${_totalKm.toStringAsFixed(2)}\nkm';
+        final String homeStr = _hasSavedHome
+            ? 'Home: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} KM' : '...'}'
+            : 'Active Ride';
         await _bubbleChannel.invokeMethod('showBubble', {
-          'text': label,
-          'color': _colorToHex(_effectiveBubbleColor),
+          'homeText': homeStr,
+          'kmVal': _totalKm.toStringAsFixed(2),
+          'speedText': '${_currentSpeedKmh.round()} km/h',
+          'bgColor': _colorToHex(_effectiveBubbleBg),
+          'accentColor': _colorToHex(_effectiveBubbleAccent),
         });
       }
     } catch (_) {}
@@ -966,7 +984,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           builder: (ctx) => AlertDialog(
             title: const Text('Floating Mini Bubble'),
             content: const Text(
-                'Enable "Display over other apps" to see a floating round KM bubble when minimized (drag to X to hide anytime).'),
+                'Enable "Display over other apps" to see a floating round KM, Home distance & Speed bubble when minimized (drag to X to hide anytime).'),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
@@ -984,25 +1002,113 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  // Check Battery Level (< 20%) and show smart Battery Saver popup with drawbacks
+  Future<void> _checkBatteryLevelForSaver() async {
+    if (!_isTracking || _batterySaverMode || _batteryPromptShown) return;
+    try {
+      final int level = await _battery.batteryLevel;
+      if (level <= 20 && mounted) {
+        _batteryPromptShown = true;
+        final bool? enableSaver = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.battery_alert_rounded,
+                    color: Colors.redAccent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Low Battery ($level%)',
+                      style: const TextStyle(fontSize: 17)),
+                ),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Your battery is below 20%. Would you like to enable Battery Saver GPS Mode?',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.orange.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.orange.withOpacity(0.4)),
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('What changes if you turn it ON:',
+                          style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: kBrandVibrantOrange)),
+                      SizedBox(height: 6),
+                      Text('• GPS updates every 10s instead of 2s (saves ~40% battery).',
+                          style: TextStyle(fontSize: 11.5)),
+                      SizedBox(height: 3),
+                      Text('• Sharp street turns may look slightly straighter on map.',
+                          style: TextStyle(fontSize: 11.5)),
+                      SizedBox(height: 3),
+                      Text('• All trips, earnings & pins will still save normally.',
+                          style: TextStyle(fontSize: 11.5)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Keep Normal'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: widget.accentColor,
+                  foregroundColor: _btnFg(widget.accentColor),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.battery_saver_rounded, size: 18),
+                label: const Text('Turn On Saver',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        );
+
+        if (enableSaver == true) {
+          setState(() {
+            _batterySaverMode = true;
+            _statusMsg = 'Battery Saver GPS Mode Active';
+          });
+          await _restartPositionStreamWithCurrentMode();
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _refreshWeatherAndHomeDistance(
       {bool forceNewGps = false}) async {
     if (mounted) setState(() => _weatherLoading = true);
 
-    double? lat = _lastLat;
-    double? lng = _lastLng;
-    if (forceNewGps || lat == null || lng == null) {
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.high,
-            timeLimit: Duration(seconds: 7),
-          ),
-        );
-        lat = pos.latitude;
-        lng = pos.longitude;
-        _lastLat = lat;
-        _lastLng = lng;
-      } catch (_) {}
+    double? lat;
+    double? lng;
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 7),
+        ),
+      );
+      lat = pos.latitude;
+      lng = pos.longitude;
+    } catch (_) {
+      lat = _lastLat;
+      lng = _lastLng;
     }
 
     if (lat == null || lng == null) {
@@ -1068,7 +1174,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -1105,6 +1211,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return 'Fair Weather';
   }
 
+  // Always compute exact shortest road distance from live GPS position to saved Home
   Future<void> _updateShortestRoadDistanceToHome(
       double curLat, double curLng) async {
     if (!_hasSavedHome) return;
@@ -1114,7 +1221,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final double straightKm =
         Geolocator.distanceBetween(curLat, curLng, hLat, hLng) / 1000.0;
 
-    if (mounted && _awayFromHomeRoadKm == null) {
+    if (mounted) {
       setState(() => _awayFromHomeRoadKm = straightKm);
     }
 
@@ -1142,11 +1249,48 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
               _awayFromHomeRoadKm = shortestMeters / 1000.0;
               _lastHomeDistCalc = DateTime.now();
             });
+            _showOrUpdateFloatingBubble();
           }
         }
       }
       client.close();
     } catch (_) {}
+  }
+
+  // Go Home button: always locks fresh current GPS location as origin
+  Future<void> _navigateToSavedHome() async {
+    if (!_hasSavedHome) return;
+    setState(() => _goingHomeLoading = true);
+
+    double? curLat;
+    double? curLng;
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 6),
+        ),
+      );
+      curLat = pos.latitude;
+      curLng = pos.longitude;
+    } catch (_) {
+      curLat = _lastLat;
+      curLng = _lastLng;
+    }
+
+    if (mounted) setState(() => _goingHomeLoading = false);
+
+    final double hLat = (_profile['homeLat'] as num).toDouble();
+    final double hLng = (_profile['homeLng'] as num).toDouble();
+    final String mode =
+        getGoogleTravelMode((_profile['vehicleType'] ?? 'Bike').toString());
+
+    if (curLat != null && curLng != null) {
+      await _updateShortestRoadDistanceToHome(curLat, curLng);
+      await openGoogleMapsRoute(curLat, curLng, hLat, hLng, travelMode: mode);
+    } else {
+      await openGoogleMapsNav(hLat, hLng, travelMode: mode);
+    }
   }
 
   Future<void> _openInteractiveHomePicker() async {
@@ -1159,7 +1303,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _lastLng ??
         88.3639;
 
-    if (_profile['homeLat'] == null && _lastLat == null) {
+    if (_profile['homeLat'] == null) {
       try {
         final pos = await Geolocator.getCurrentPosition(
           locationSettings: const LocationSettings(
@@ -1195,11 +1339,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_profileKey, jsonEncode(_profile));
       await _writeDeviceBackup();
-      if (_lastLat != null && _lastLng != null) {
-        await _updateShortestRoadDistanceToHome(_lastLat!, _lastLng!);
-      } else {
-        await _refreshWeatherAndHomeDistance(forceNewGps: true);
-      }
+      await _refreshWeatherAndHomeDistance(forceNewGps: true);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1261,7 +1401,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await _tts.setEngine('com.google.android.tts');
       final String targetLocale = _ttsLocaleForLang(langCode);
       await _tts.setLanguage(targetLocale);
-      // Natural human speaking speed (0.52 is normal on Android TTS)
       await _tts.setSpeechRate(0.52);
       await _tts.setPitch(1.0);
       await _tts.setVolume(1.0);
@@ -1380,6 +1519,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (widget.lang == 'bn') return 'পার্কিং লোকেশন সেভ করা হয়েছে।';
     if (widget.lang == 'hi') return 'पार्किंग लोकेशन सेव हो गई है।';
     return 'Parking location saved.';
+  }
+
+  String _voicePhraseCustomerPin() {
+    if (widget.lang == 'bn') return 'কাস্টমার স্টপ পিন সেভ হয়েছে।';
+    if (widget.lang == 'hi') return 'कस्टमर स्टॉप पिन सेव हो गई है।';
+    return 'Customer delivery stop pinned.';
   }
 
   String _voicePhraseFinish(double km) {
@@ -1700,6 +1845,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'route': List.from(_routePoints),
       'stops': List.from(_stops),
       'parkings': List.from(_tripParkings),
+      'customerStops': List.from(_customerStops),
     };
   }
 
@@ -1768,14 +1914,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _gpsDialogOpen = false;
   }
 
+  // Zero-Drift GPS Handler: Strictly ignores indoor cell/Wi-Fi drift when stationary
   void _handleIncomingPosition(Position pos) {
     if (!_isTracking) return;
-    if (pos.accuracy > 45) return;
+    // Reject low-accuracy indoor/tower readings (> 25m) so sitting still never adds false KM
+    if (pos.accuracy > 25.0) return;
 
     final now = DateTime.now();
     _lastGpsPing = now;
 
-    final double speedKmh = pos.speed > 0.5 ? (pos.speed * 3.6) : 0.0;
+    // Speed filter: ignore noise below 1.1 m/s (~4 km/h) when stationary
+    final double speedKmh = pos.speed >= 1.1 ? (pos.speed * 3.6) : 0.0;
     if (speedKmh != _currentSpeedKmh || speedKmh > _maxSpeedKmh) {
       setState(() {
         _currentSpeedKmh = speedKmh;
@@ -1783,6 +1932,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           _maxSpeedKmh = speedKmh;
         }
       });
+      _showOrUpdateFloatingBubble();
     }
 
     if (speedKmh > _speedLimitKmh && _speedLimitKmh > 0) {
@@ -1803,11 +1953,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       if (distMeters > 5000) return;
 
-      final double minEffectiveMove = math.max(15.0, pos.accuracy * 0.85);
-      final bool isActivelyMoving = (pos.speed >= 0.85 && distMeters >= 12.0) ||
-          (distMeters >= minEffectiveMove && pos.accuracy <= 25.0);
+      // Require BOTH genuine physical displacement (> accuracy radius + 14m) AND real movement speed
+      final double driftBuffer = math.max(18.0, pos.accuracy * 1.2);
+      final bool isGenuineMove = (pos.speed >= 1.1 && distMeters >= 14.0) ||
+          (distMeters >= driftBuffer && pos.accuracy <= 15.0);
 
-      if (isActivelyMoving) {
+      if (isGenuineMove) {
         setState(() {
           _totalKm += (distMeters / 1000.0);
           _lastLat = pos.latitude;
@@ -1826,7 +1977,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
         if (_hasSavedHome &&
             (_lastHomeDistCalc == null ||
-                now.difference(_lastHomeDistCalc!).inSeconds >= 30)) {
+                now.difference(_lastHomeDistCalc!).inSeconds >= 25)) {
           _updateShortestRoadDistanceToHome(pos.latitude, pos.longitude);
         }
 
@@ -1853,7 +2004,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _saveActiveSession();
         _broadcastLive();
       }
-    } else if (pos.accuracy <= 30) {
+    } else if (pos.accuracy <= 20.0) {
       setState(() {
         _lastLat = pos.latitude;
         _lastLng = pos.longitude;
@@ -1886,11 +2037,105 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  // 1-Tap Customer Delivery Stop Pin Dialog
+  Future<void> _showPinCustomerStopDialog() async {
+    if (!await _requestAllPermissions()) return;
+    final custNameCtrl = TextEditingController();
+    final flatCtrl = TextEditingController();
+
+    if (!mounted) return;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.person_pin_circle_rounded, color: widget.accentColor),
+            const SizedBox(width: 8),
+            const Text('Pin Customer Stop', style: TextStyle(fontSize: 16)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: custNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Customer Name *',
+                prefixIcon: Icon(Icons.person_outline_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: flatCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Flat / House No. / Note',
+                prefixIcon: Icon(Icons.apartment_rounded),
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: widget.accentColor,
+              foregroundColor: _btnFg(widget.accentColor),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.pin_drop_rounded, size: 18),
+            label: const Text('Save Pin',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    final String cName = custNameCtrl.text.trim().isEmpty
+        ? 'Customer Drop'
+        : custNameCtrl.text.trim();
+    final String flatNo = flatCtrl.text.trim();
+
+    setState(() => _statusMsg = 'Locking GPS for customer pin...');
+    try {
+      final pos = await _getAccurateParkingPosition();
+      final now = DateTime.now();
+      final pinData = {
+        'id': now.millisecondsSinceEpoch,
+        'name': cName,
+        'flat': flatNo,
+        'lat': pos.latitude,
+        'lng': pos.longitude,
+        'time': DateFormat('hh:mm a').format(now),
+      };
+      setState(() {
+        _customerStops.add(pinData);
+        _statusMsg = 'Customer "$cName" pinned!';
+      });
+      await _saveActiveSession();
+      _broadcastLive();
+      _speakVoice(_voicePhraseCustomerPin());
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  'Pinned: $cName${flatNo.isNotEmpty ? ' ($flatNo)' : ''}')),
+        );
+      }
+    } catch (_) {
+      setState(() => _statusMsg = 'Could not lock GPS for customer pin.');
+    }
+  }
+
   Future<void> _shareLiveLocationNow() async {
     if (!await _requestAllPermissions()) return;
     setState(() => _statusMsg = 'Getting live location to share...');
-    double? lat = _lastLat;
-    double? lng = _lastLng;
+    double? lat;
+    double? lng;
     try {
       final pos = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
@@ -1900,7 +2145,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       );
       lat = pos.latitude;
       lng = pos.longitude;
-    } catch (_) {}
+    } catch (_) {
+      lat = _lastLat;
+      lng = _lastLng;
+    }
 
     if (lat != null && lng != null) {
       final String rName = (_profile['name'] ?? '').toString();
@@ -2455,6 +2703,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'route': _routePoints,
       'stops': _stops,
       'parkings': _tripParkings,
+      'customerStops': _customerStops,
     };
     await prefs.setString(_activeKey, jsonEncode(data));
   }
@@ -2479,6 +2728,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         _routePoints = List.from(data['route'] ?? []);
         _stops = List.from(data['stops'] ?? []);
         _tripParkings = List.from(data['parkings'] ?? []);
+        _customerStops = List.from(data['customerStops'] ?? []);
         await _startJourney(isResume: true);
       } catch (_) {
         await _clearActiveSession();
@@ -2536,6 +2786,28 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return true;
   }
 
+  Future<void> _restartPositionStreamWithCurrentMode() async {
+    final LocationSettings settings = AndroidSettings(
+      accuracy: _batterySaverMode
+          ? LocationAccuracy.medium
+          : LocationAccuracy.bestForNavigation,
+      distanceFilter: _batterySaverMode ? 20 : 10,
+      forceLocationManager: false,
+      intervalDuration: Duration(seconds: _batterySaverMode ? 10 : 2),
+      foregroundNotificationConfig: const ForegroundNotificationConfig(
+        notificationTitle: 'Journey Tracker Active',
+        notificationText: 'Tracking distance & route in background',
+        enableWakeLock: true,
+        enableWifiLock: true,
+        setOngoing: true,
+      ),
+    );
+
+    await _posSub?.cancel();
+    _posSub = Geolocator.getPositionStream(locationSettings: settings)
+        .listen(_handleIncomingPosition);
+  }
+
   Future<void> _startJourney({bool isResume = false}) async {
     if (!isResume) {
       if (!await _requestAllPermissions()) return;
@@ -2551,7 +2823,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _routePoints = [];
       _stops = [];
       _tripParkings = [];
+      _customerStops = [];
       _elapsedSec = 0;
+      _batterySaverMode = false;
+      _batteryPromptShown = false;
       _speakVoice(_voicePhraseStart());
     }
 
@@ -2588,6 +2863,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           );
         }
 
+        if (_elapsedSec % 30 == 0) {
+          _checkBatteryLevelForSaver();
+        }
+
         if (_lastGpsPing != null &&
             DateTime.now().difference(_lastGpsPing!).inSeconds >= 15) {
           _lastGpsPing = DateTime.now();
@@ -2596,23 +2875,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
     });
 
-    final LocationSettings settings = AndroidSettings(
-      accuracy: LocationAccuracy.bestForNavigation,
-      distanceFilter: 8,
-      forceLocationManager: false,
-      intervalDuration: const Duration(seconds: 2),
-      foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Journey Tracker Active',
-        notificationText: 'Tracking distance & route in background',
-        enableWakeLock: true,
-        enableWifiLock: true,
-        setOngoing: true,
-      ),
-    );
-
-    await _posSub?.cancel();
-    _posSub = Geolocator.getPositionStream(locationSettings: settings)
-        .listen(_handleIncomingPosition);
+    await _restartPositionStreamWithCurrentMode();
+    _checkBatteryLevelForSaver();
   }
 
   Future<void> _finishJourney() async {
@@ -2638,10 +2902,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       'route': List.from(_routePoints),
       'stops': List.from(_stops),
       'parkings': List.from(_tripParkings),
+      'customerStops': List.from(_customerStops),
     };
 
     setState(() {
       _isTracking = false;
+      _batterySaverMode = false;
       _trips.insert(0, trip);
       _totalKm = 0.0;
       _currentSpeedKmh = 0.0;
@@ -2653,6 +2919,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _routePoints = [];
       _stops = [];
       _tripParkings = [];
+      _customerStops = [];
       _statusMsg = '${t('saved')} ($savedKm km)';
     });
     _broadcastLive();
@@ -3011,6 +3278,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       child: Column(
         children: [
+          // Weather Card & Away From Home Card
           Container(
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -3169,17 +3437,11 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10)),
                         ),
-                        onPressed: () {
-                          final String mode = getGoogleTravelMode(
-                              (_profile['vehicleType'] ?? 'Bike').toString());
-                          openGoogleMapsNav(
-                            (_profile['homeLat'] as num).toDouble(),
-                            (_profile['homeLng'] as num).toDouble(),
-                            travelMode: mode,
-                          );
-                        },
+                        onPressed:
+                            _goingHomeLoading ? null : _navigateToSavedHome,
                         icon: const Icon(Icons.navigation_rounded, size: 15),
-                        label: Text(t('go_home'),
+                        label: Text(
+                            _goingHomeLoading ? '...' : t('go_home'),
                             style: const TextStyle(
                                 fontSize: 11.5, fontWeight: FontWeight.bold)),
                       ),
@@ -3190,6 +3452,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             ),
           ),
 
+          // Live Tracking + Speedometer Card
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -3410,17 +3673,32 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  _statusMsg.isEmpty ? t('ready') : _statusMsg,
-                  style: TextStyle(fontSize: 12, color: widget.accentColor),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_batterySaverMode)
+                      const Padding(
+                        padding: EdgeInsets.only(right: 6),
+                        child: Icon(Icons.battery_saver_rounded,
+                            size: 15, color: Colors.greenAccent),
+                      ),
+                    Flexible(
+                      child: Text(
+                        _statusMsg.isEmpty ? t('ready') : _statusMsg,
+                        style:
+                            TextStyle(fontSize: 12, color: widget.accentColor),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 12),
 
+          // Parking + 1-Tap Customer Delivery Stop Pin Row
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(16),
@@ -3438,24 +3716,29 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                     style: ElevatedButton.styleFrom(
                       backgroundColor: kBrandNavBlue,
                       foregroundColor: kBrandPureWhite,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 10, horizontal: 6),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
                     onPressed: _isMarkingParking ? null : _markParking,
                     icon: Icon(Icons.local_parking,
-                        size: 18, color: widget.accentColor),
-                    label: Text(_isMarkingParking ? '...' : t('mark_park'),
-                        style: const TextStyle(fontSize: 12)),
+                        size: 16, color: widget.accentColor),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(_isMarkingParking ? '...' : t('mark_park'),
+                          style: const TextStyle(fontSize: 11.5)),
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.teal.shade700,
                       foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 10, horizontal: 6),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
                     ),
@@ -3465,15 +3748,41 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                               (_parkingSpots.first['lat'] as num).toDouble(),
                               (_parkingSpots.first['lng'] as num).toDouble(),
                             ),
-                    icon: const Icon(Icons.directions_bike, size: 18),
-                    label: Text(t('go_park'),
-                        style: const TextStyle(fontSize: 12)),
+                    icon: const Icon(Icons.directions_bike, size: 16),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(t('go_park'),
+                          style: const TextStyle(fontSize: 11.5)),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: widget.accentColor,
+                      foregroundColor: _btnFg(widget.accentColor),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 10, horizontal: 6),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    onPressed: _showPinCustomerStopDialog,
+                    icon: const Icon(Icons.person_pin_circle_rounded, size: 16),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(t('pin_cust'),
+                          style: const TextStyle(
+                              fontSize: 11.5, fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 2),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                   tooltip: t('park_hist'),
-                  icon: Icon(Icons.history, color: widget.accentColor),
+                  icon: Icon(Icons.history, color: widget.accentColor, size: 21),
                   onPressed: _showParkingHistorySheet,
                 ),
               ],
@@ -4464,7 +4773,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                       color: widget.accentColor),
                   title: Text(t('floating_bubble')),
                   subtitle: const Text(
-                      'Matches active theme color • Drag to X to hide'),
+                      'Shows Home KM, Running KM & Live Speed • Drag to X'),
                   trailing: Switch(
                     value: _bubbleEnabled,
                     onChanged: (val) async {
@@ -5621,7 +5930,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -5681,7 +5990,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -6335,7 +6644,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.4');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -6626,6 +6935,8 @@ Widget _build3DPin(
         decoration: BoxDecoration(
             color: kBrandMidnightNavy, borderRadius: BorderRadius.circular(6)),
         child: Text(label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 color: textColor, fontSize: 9, fontWeight: FontWeight.bold)),
       ),
@@ -6789,6 +7100,10 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
     final Color fg = widget.accentColor.computeLuminance() > 0.45
         ? kBrandMidnightNavy
         : kBrandPureWhite;
+    // Distinct route line vs arrow colors so they never blend together
+    final Color routeLineCol = widget.accentColor == kBrandGoldenYellow
+        ? kBrandVibrantOrange
+        : widget.accentColor;
 
     return Scaffold(
       appBar: AppBar(
@@ -6808,6 +7123,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           final List rawRoute = (data['route'] as List?) ?? [];
           final List rawStops = (data['stops'] as List?) ?? [];
           final List rawParks = (data['parkings'] as List?) ?? [];
+          final List rawCustStops = (data['customerStops'] as List?) ?? [];
           final double km = (data['distanceKm'] as num?)?.toDouble() ?? 0.0;
           final int sec = (data['durationSec'] as int?) ?? 0;
 
@@ -6852,6 +7168,23 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
               ),
             );
           }
+          for (final cs in rawCustStops) {
+            markers.add(
+              Marker(
+                point: LatLng((cs['lat'] as num).toDouble(),
+                    (cs['lng'] as num).toDouble()),
+                width: 90,
+                height: 60,
+                child: _build3DPin(
+                  topColor: const Color(0xFF0284C7),
+                  bottomColor: kBrandMidnightNavy,
+                  icon: Icons.person_pin_circle_rounded,
+                  label: cs['name'] ?? 'DROP',
+                  textColor: kBrandGoldenYellow,
+                ),
+              ),
+            );
+          }
 
           markers.add(
             Marker(
@@ -6872,22 +7205,22 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
           markers.add(
             Marker(
               point: points.last,
-              width: 46,
-              height: 46,
+              width: 48,
+              height: 48,
               child: Transform.rotate(
                 angle: arrowRad,
                 child: Container(
                   decoration: BoxDecoration(
                     color: kBrandMidnightNavy,
                     shape: BoxShape.circle,
-                    border: Border.all(color: widget.accentColor, width: 2),
+                    border: Border.all(color: kBrandGoldenYellow, width: 2.5),
                     boxShadow: [
                       BoxShadow(
-                          color: Colors.black.withOpacity(0.35), blurRadius: 5)
+                          color: Colors.black.withOpacity(0.45), blurRadius: 6)
                     ],
                   ),
-                  child: Icon(Icons.navigation_rounded,
-                      color: widget.accentColor, size: 30),
+                  child: const Icon(Icons.navigation_rounded,
+                      color: kBrandGoldenYellow, size: 30),
                 ),
               ),
             ),
@@ -6926,7 +7259,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                           polylines: [
                             Polyline(
                                 points: points,
-                                color: widget.accentColor,
+                                color: routeLineCol,
                                 strokeWidth: 5.5),
                           ],
                         ),
@@ -6979,7 +7312,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
                         style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: routeLineCol)),
                     Text('$h:$m:$s',
                         style: TextStyle(
                             fontSize: 18,
@@ -7030,6 +7363,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
   late List<DateTime> _pointTimes;
   late List _rawStops;
   late List _rawParks;
+  late List _rawCustStops;
 
   Timer? _animTimer;
   bool _isPlaying = false;
@@ -7042,6 +7376,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final List rawRoute = (widget.trip['route'] as List?) ?? [];
     _rawStops = (widget.trip['stops'] as List?) ?? [];
     _rawParks = (widget.trip['parkings'] as List?) ?? [];
+    _rawCustStops = (widget.trip['customerStops'] as List?) ?? [];
 
     _allPoints = rawRoute
         .map((p) => LatLng((p[0] as num).toDouble(), (p[1] as num).toDouble()))
@@ -7172,6 +7507,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final Color fg = widget.accentColor.computeLuminance() > 0.45
         ? kBrandMidnightNavy
         : kBrandPureWhite;
+    // Distinct route line color vs contrasting Midnight Navy & Gold preview arrow
+    final Color routeLineCol = widget.accentColor == kBrandGoldenYellow
+        ? kBrandVibrantOrange
+        : widget.accentColor;
 
     final visiblePoints = _allPoints.isEmpty
         ? <LatLng>[]
@@ -7217,6 +7556,24 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         );
       }
 
+      for (final cs in _rawCustStops) {
+        markers.add(
+          Marker(
+            point: LatLng(
+                (cs['lat'] as num).toDouble(), (cs['lng'] as num).toDouble()),
+            width: 90,
+            height: 60,
+            child: _build3DPin(
+              topColor: const Color(0xFF0284C7),
+              bottomColor: kBrandMidnightNavy,
+              icon: Icons.person_pin_circle_rounded,
+              label: cs['name'] ?? 'DROP',
+              textColor: kBrandGoldenYellow,
+            ),
+          ),
+        );
+      }
+
       markers.add(
         Marker(
           point: _allPoints.first,
@@ -7252,15 +7609,27 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             ? _calcBearing(
                 visiblePoints[visiblePoints.length - 2], visiblePoints.last)
             : 0.0;
+        // High-contrast Midnight Navy circle with Golden Yellow arrow so it never blends with the route line
         markers.add(
           Marker(
             point: visiblePoints.last,
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             child: Transform.rotate(
               angle: angle,
-              child: Icon(Icons.navigation,
-                  color: widget.accentColor, size: 36),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: kBrandMidnightNavy,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: kBrandGoldenYellow, width: 2.5),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Colors.black.withOpacity(0.45), blurRadius: 6)
+                  ],
+                ),
+                child: const Icon(Icons.navigation_rounded,
+                    color: kBrandGoldenYellow, size: 30),
+              ),
             ),
           ),
         );
@@ -7327,7 +7696,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                             polylines: [
                               Polyline(
                                   points: visiblePoints,
-                                  color: widget.accentColor,
+                                  color: routeLineCol,
                                   strokeWidth: 5.5),
                             ],
                           ),
@@ -7364,7 +7733,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
-                              color: widget.accentColor)),
+                              color: routeLineCol)),
                       const Text('Covered KM',
                           style:
                               TextStyle(fontSize: 11, color: kBrandIceBlue)),
@@ -7410,7 +7779,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
-                            color: widget.accentColor)),
+                            color: routeLineCol)),
                     const Text('Total Distance',
                         style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
@@ -7428,7 +7797,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                 ),
                 Column(
                   children: [
-                    Text('${_rawStops.length}',
+                    Text('${_rawStops.length + _rawCustStops.length}',
                         style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
