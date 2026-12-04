@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.2.4",
+  "latest_version": "2.2.5",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Instant In-App Theme Color & Language Switching (No App Restart Needed)",
-    "Natural Normal-Speed Google Voice Alerts across Languages",
-    "Interactive Home/Room Map Pin Picker & Share App Option"
+    "3-Line Floating Bubble (Home Distance, Running KM & Live Speed)",
+    "Distinct Route Line vs Navigation Arrow Colors + Zero-Drift GPS Accuracy",
+    "Smart Low-Battery (<20%) Saver Prompt & 1-Tap Customer Stop Pin"
   ]
 }
