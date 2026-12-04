@@ -1,7 +1,7 @@
 name: journey_tracker
 description: Delivery Journey Tracker by Riju De
 publish_to: 'none'
-version: 2.2.4+15
+version: 2.2.5+16
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -21,6 +21,7 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   flutter_compass: ^0.8.1
   share_plus: ^10.1.4
+  battery_plus: ^6.2.1
 
 flutter:
   uses-material-design: true
