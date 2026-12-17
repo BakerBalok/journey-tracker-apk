@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.2.5';
+const String kCurrentVersion = '2.3.0';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -59,6 +59,8 @@ const List<String> kVehicleOptions = [
   'Auto',
   'Truck',
   'Tuk-Tuk',
+  'Walk',
+  'Bus',
   'Others',
 ];
 
@@ -70,14 +72,63 @@ bool isElectricVehicle(String type) {
 }
 
 bool isNonFuelCycle(String type) {
-  return type == 'Cycle';
+  // Human-powered / public transport: no fuel or charging cost
+  return type == 'Cycle' || type == 'Walk' || type == 'Bus';
 }
 
+// Google Maps URL travel mode for the rider's selected vehicle
 String getGoogleTravelMode(String vehicleType) {
-  if (vehicleType == 'Cycle' || vehicleType == 'Ev-Cycle') {
-    return 'bicycling';
+  switch (vehicleType) {
+    case 'Cycle':
+    case 'Ev-Cycle':
+      return 'bicycling';
+    case 'Bike':
+    case 'Ev-Bike':
+      return 'two-wheeler';
+    case 'Walk':
+      return 'walking';
+    case 'Bus':
+      return 'transit';
+    default:
+      return 'driving';
   }
-  return 'driving';
+}
+
+// OSRM routing profile (used for live distance-to-home)
+String getRoutingProfile(String vehicleType) {
+  switch (vehicleType) {
+    case 'Cycle':
+    case 'Ev-Cycle':
+      return 'bike';
+    case 'Walk':
+      return 'foot';
+    default:
+      return 'car';
+  }
+}
+
+// Always holds the vehicle currently selected in the rider profile so every
+// "Go / Navigate" button can pick the matching route type automatically.
+String gActiveVehicleType = 'Bike';
+
+String currentTravelMode() => getGoogleTravelMode(gActiveVehicleType);
+
+double _haversineM(double lat1, double lon1, double lat2, double lon2) {
+  const double r = 6371000.0;
+  final double p1 = lat1 * math.pi / 180.0;
+  final double p2 = lat2 * math.pi / 180.0;
+  final double dp = (lat2 - lat1) * math.pi / 180.0;
+  final double dl = (lon2 - lon1) * math.pi / 180.0;
+  final double a = math.sin(dp / 2) * math.sin(dp / 2) +
+      math.cos(p1) * math.cos(p2) * math.sin(dl / 2) * math.sin(dl / 2);
+  return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+}
+
+class _RouteSnap {
+  final double remainingM;
+  final double offRouteM;
+  final int segIndex;
+  const _RouteSnap(this.remainingM, this.offRouteM, this.segIndex);
 }
 
 void main() {
@@ -90,9 +141,10 @@ void main() {
 }
 
 Future<void> openGoogleMapsNav(double lat, double lng,
-    {String travelMode = 'driving'}) async {
+    {String? travelMode}) async {
+  final String mode = travelMode ?? currentTravelMode();
   final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=$travelMode');
+      'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng&travelmode=$mode');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -100,9 +152,10 @@ Future<void> openGoogleMapsNav(double lat, double lng,
 
 Future<void> openGoogleMapsRoute(
     double sLat, double sLng, double eLat, double eLng,
-    {String travelMode = 'driving'}) async {
+    {String? travelMode}) async {
+  final String mode = travelMode ?? currentTravelMode();
   final uri = Uri.parse(
-      'https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=$travelMode');
+      'https://www.google.com/maps/dir/?api=1&origin=$sLat,$sLng&destination=$eLat,$eLng&travelmode=$mode');
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (_) {}
@@ -171,6 +224,10 @@ IconData getParkingIcon(String? type) {
 
 IconData getVehicleIcon(String type) {
   switch (type) {
+    case 'Walk':
+      return Icons.directions_walk_rounded;
+    case 'Bus':
+      return Icons.directions_bus_rounded;
     case 'Cycle':
     case 'Ev-Cycle':
       return Icons.pedal_bike_rounded;
@@ -828,6 +885,26 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   DateTime? _lastHomeDistCalc;
   bool _goingHomeLoading = false;
 
+  // ---- Real-time distance-to-home engine (route snapping) ----
+  List<LatLng> _homeRoutePts = [];
+  List<double> _homeRouteCum = [];
+  double _homeRouteTotalM = 0.0;
+  double _homeRouteDurationS = 0.0;
+  int _homeRouteSeg = 0;
+  String _homeRouteProfile = '';
+  double _homeRouteHomeLat = 0.0;
+  double _homeRouteHomeLng = 0.0;
+  bool _homeRouteFetching = false;
+  DateTime? _homeRouteFetchedAt;
+  int _homeOffRouteHits = 0;
+  double _homeRoadFactor = 1.0;
+  int? _homeEtaMin;
+  double? _homeLastFixLat;
+  double? _homeLastFixLng;
+  bool _appInForeground = true;
+  DateTime? _lastRealFixAt;
+  StreamSubscription<Position>? _homeWatchSub;
+
   String _filter = 'daily';
 
   bool _isTracking = false;
@@ -912,6 +989,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       await _checkAndResumeActiveSession();
       await _checkGpsEnabledPrompt();
       _refreshWeatherAndHomeDistance(forceNewGps: true);
+      _startHomeWatch();
       _checkForAppUpdate();
     });
   }
@@ -921,6 +999,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _posSub?.cancel();
     _gpsSub?.cancel();
+    _homeWatchSub?.cancel();
     _timer?.cancel();
     _liveNotifier.dispose();
     _tts.stop();
@@ -942,13 +1021,14 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _showOrUpdateFloatingBubble() async {
-    if (!_bubbleEnabled || !_isTracking) return;
+    // Bubble is only for when the app is minimised (never over our own UI)
+    if (!_bubbleEnabled || !_isTracking || _appInForeground) return;
     try {
       final bool hasPerm =
           await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
       if (hasPerm) {
         final String homeStr = _hasSavedHome
-            ? 'Home: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} KM' : '...'}'
+            ? 'Home: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!, upper: true) : '...'}'
             : 'Active Ride';
         await _bubbleChannel.invokeMethod('showBubble', {
           'homeText': homeStr,
@@ -1124,7 +1204,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (mounted) setState(() => _weatherLoading = false);
 
     if (_hasSavedHome) {
-      await _updateShortestRoadDistanceToHome(lat, lng);
+      await _updateShortestRoadDistanceToHome(lat, lng, forceFetch: true);
     }
   }
 
@@ -1174,7 +1254,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/$kCurrentVersion');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -1211,49 +1291,298 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return 'Fair Weather';
   }
 
-  // Always compute exact shortest road distance from live GPS position to saved Home
-  Future<void> _updateShortestRoadDistanceToHome(
-      double curLat, double curLng) async {
-    if (!_hasSavedHome) return;
-    final double hLat = (_profile['homeLat'] as num).toDouble();
-    final double hLng = (_profile['homeLng'] as num).toDouble();
+  // ======================================================================
+  //  REAL-TIME DISTANCE TO HOME
+  //  1) One OSRM route (vehicle-aware: car / bike / foot) is downloaded.
+  //  2) On EVERY GPS fix the rider's position is snapped onto that route and
+  //     the remaining distance along the road is recalculated instantly
+  //     (no network needed).  Home card + floating bubble update together.
+  //  3) If the rider leaves the route a fresh route is fetched automatically.
+  // ======================================================================
+  String _currentRoutingProfile() =>
+      getRoutingProfile((_profile['vehicleType'] ?? 'Bike').toString());
 
-    final double straightKm =
-        Geolocator.distanceBetween(curLat, curLng, hLat, hLng) / 1000.0;
+  String _fmtHomeDist(double km, {bool upper = false}) {
+    if (km < 1.0) return '${(km * 1000).round()} m';
+    return '${km.toStringAsFixed(2)} ${upper ? 'KM' : 'km'}';
+  }
 
-    if (mounted) {
-      setState(() => _awayFromHomeRoadKm = straightKm);
-    }
+  String _fmtEta(int min) {
+    if (min >= 60) return '${min ~/ 60}h ${min % 60}m';
+    return '$min min';
+  }
 
+  void _invalidateHomeRoute() {
+    _homeRoutePts = [];
+    _homeRouteCum = [];
+    _homeRouteTotalM = 0.0;
+    _homeRouteDurationS = 0.0;
+    _homeRouteSeg = 0;
+    _homeOffRouteHits = 0;
+  }
+
+  Future<TripData?> _httpGetJson(String url, {int timeoutSec = 8}) async {
+    final client = HttpClient();
     try {
-      final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
-      final String profileMode =
-          (vType == 'Cycle' || vType == 'Ev-Cycle') ? 'bike' : 'driving';
-      final uri = Uri.parse(
-          'https://router.project-osrm.org/route/v1/$profileMode/$curLng,$curLat;$hLng,$hLat?overview=false&alternatives=true');
-      final client = HttpClient();
-      client.connectionTimeout = const Duration(seconds: 5);
-      final req = await client.getUrl(uri);
-      final res = await req.close().timeout(const Duration(seconds: 6));
-      if (res.statusCode == 200) {
-        final body = await res.transform(utf8.decoder).join();
-        final TripData data = jsonDecode(body);
-        if (data['routes'] is List && (data['routes'] as List).isNotEmpty) {
-          double shortestMeters = double.infinity;
-          for (final r in (data['routes'] as List)) {
-            final double d = (r['distance'] as num).toDouble();
-            if (d < shortestMeters) shortestMeters = d;
-          }
-          if (shortestMeters < double.infinity && mounted) {
-            setState(() {
-              _awayFromHomeRoadKm = shortestMeters / 1000.0;
-              _lastHomeDistCalc = DateTime.now();
-            });
-            _showOrUpdateFloatingBubble();
-          }
+      client.connectionTimeout = Duration(seconds: timeoutSec);
+      final req = await client.getUrl(Uri.parse(url));
+      req.headers.set('User-Agent', 'JourneyTrackerApp/$kCurrentVersion');
+      final res = await req.close().timeout(Duration(seconds: timeoutSec));
+      if (res.statusCode != 200) return null;
+      final body = await res
+          .transform(utf8.decoder)
+          .join()
+          .timeout(Duration(seconds: timeoutSec));
+      final dynamic decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
+  _RouteSnap _snapToHomeRoute(double lat, double lng) {
+    final List<LatLng> pts = _homeRoutePts;
+    final int n = pts.length;
+    const double mPerDegLat = 111320.0;
+    final double mPerDegLng = 111320.0 * math.cos(lat * math.pi / 180.0);
+
+    double bestOff = double.infinity;
+    int bestSeg = 0;
+    double bestT = 0.0;
+
+    void scan(int from, int to) {
+      for (int i = from; i < to; i++) {
+        final double ax = (pts[i].longitude - lng) * mPerDegLng;
+        final double ay = (pts[i].latitude - lat) * mPerDegLat;
+        final double bx = (pts[i + 1].longitude - lng) * mPerDegLng;
+        final double by = (pts[i + 1].latitude - lat) * mPerDegLat;
+        final double dx = bx - ax;
+        final double dy = by - ay;
+        final double len2 = dx * dx + dy * dy;
+        double t = 0.0;
+        if (len2 > 0.0) {
+          t = -(ax * dx + ay * dy) / len2;
+          if (t < 0.0) t = 0.0;
+          if (t > 1.0) t = 1.0;
+        }
+        final double px = ax + dx * t;
+        final double py = ay + dy * t;
+        final double d = math.sqrt(px * px + py * py);
+        if (d < bestOff) {
+          bestOff = d;
+          bestSeg = i;
+          bestT = t;
         }
       }
-      client.close();
+    }
+
+    // Cheap search around the last known position, full scan only if lost
+    final int winFrom = math.max(0, _homeRouteSeg - 20);
+    final int winTo = math.min(n - 1, _homeRouteSeg + 150);
+    scan(winFrom, winTo);
+    if (bestOff > 60.0) scan(0, n - 1);
+
+    final double segLen = _homeRouteCum[bestSeg + 1] - _homeRouteCum[bestSeg];
+    final double along = _homeRouteCum[bestSeg] + bestT * segLen;
+    final double remaining = math.max(0.0, _homeRouteTotalM - along);
+    _homeRouteSeg = bestSeg;
+    return _RouteSnap(remaining, bestOff, bestSeg);
+  }
+
+  // Instant, offline. Call on every GPS fix.
+  void _updateHomeDistanceLive(double curLat, double curLng) {
+    if (!_hasSavedHome) return;
+    _homeLastFixLat = curLat;
+    _homeLastFixLng = curLng;
+
+    final double hLat = (_profile['homeLat'] as num).toDouble();
+    final double hLng = (_profile['homeLng'] as num).toDouble();
+    final double straightM = _haversineM(curLat, curLng, hLat, hLng);
+    final String profile = _currentRoutingProfile();
+
+    // Route belongs to another home pin or another vehicle -> drop it
+    if (_homeRoutePts.isNotEmpty &&
+        (profile != _homeRouteProfile ||
+            (hLat - _homeRouteHomeLat).abs() > 0.000001 ||
+            (hLng - _homeRouteHomeLng).abs() > 0.000001)) {
+      _invalidateHomeRoute();
+    }
+
+    double roadM;
+    int? etaMin;
+    bool needFetch = false;
+
+    if (_homeRoutePts.length >= 2) {
+      final _RouteSnap snap = _snapToHomeRoute(curLat, curLng);
+      if (snap.offRouteM <= 70.0) {
+        _homeOffRouteHits = 0;
+        roadM = snap.remainingM + snap.offRouteM;
+      } else {
+        _homeOffRouteHits++;
+        if (_homeOffRouteHits >= 2) needFetch = true;
+        roadM = snap.offRouteM <= 250.0
+            ? snap.remainingM + snap.offRouteM
+            : straightM * _homeRoadFactor;
+      }
+      if (_homeRouteTotalM > 0.0 && _homeRouteDurationS > 0.0) {
+        final double frac =
+            (roadM / _homeRouteTotalM).clamp(0.0, 1.5).toDouble();
+        etaMin = ((_homeRouteDurationS * frac) / 60.0).ceil();
+      }
+    } else {
+      roadM = straightM * _homeRoadFactor;
+      needFetch = true;
+    }
+
+    if (needFetch) _fetchHomeRoute(curLat, curLng);
+
+    final double newKm = roadM / 1000.0;
+    final bool changed = _awayFromHomeRoadKm == null ||
+        (_awayFromHomeRoadKm! - newKm).abs() >= 0.003 ||
+        etaMin != _homeEtaMin;
+    if (!changed) return;
+
+    _awayFromHomeRoadKm = newKm;
+    _homeEtaMin = etaMin;
+    _lastHomeDistCalc = DateTime.now();
+    if (mounted) setState(() {});
+    _showOrUpdateFloatingBubble();
+  }
+
+  Future<void> _fetchHomeRoute(double curLat, double curLng) async {
+    if (!_hasSavedHome || _homeRouteFetching) return;
+    final DateTime nowF = DateTime.now();
+    if (_homeRouteFetchedAt != null &&
+        nowF.difference(_homeRouteFetchedAt!).inSeconds < 8) {
+      return;
+    }
+    _homeRouteFetching = true;
+    _homeRouteFetchedAt = nowF;
+
+    final double hLat = (_profile['homeLat'] as num).toDouble();
+    final double hLng = (_profile['homeLng'] as num).toDouble();
+    final String profile = _currentRoutingProfile();
+    final String coords = '$curLng,$curLat;$hLng,$hLat';
+    const String qs =
+        'overview=full&geometries=geojson&alternatives=true&steps=false';
+
+    try {
+      // FOSSGIS runs separate car / bike / foot engines (the plain
+      // router.project-osrm.org demo only knows "car" and silently answers
+      // bike/foot requests with car routes).
+      TripData? data = await _httpGetJson(
+          'https://routing.openstreetmap.de/routed-$profile/route/v1/driving/$coords?$qs',
+          timeoutSec: 9);
+      List routes = (data?['routes'] as List?) ?? [];
+      if (routes.isEmpty && profile == 'car') {
+        data = await _httpGetJson(
+            'https://router.project-osrm.org/route/v1/driving/$coords?$qs',
+            timeoutSec: 9);
+        routes = (data?['routes'] as List?) ?? [];
+      }
+      if (routes.isEmpty) return;
+
+      // Shortest road among the alternatives
+      dynamic best = routes.first;
+      double bestDist = (best['distance'] as num).toDouble();
+      for (final r in routes) {
+        final double d = (r['distance'] as num).toDouble();
+        if (d < bestDist) {
+          bestDist = d;
+          best = r;
+        }
+      }
+
+      final List coordList = best['geometry']['coordinates'] as List;
+      final List<LatLng> pts = [];
+      for (final c in coordList) {
+        pts.add(LatLng((c[1] as num).toDouble(), (c[0] as num).toDouble()));
+      }
+      if (pts.length < 2) return;
+
+      final List<double> cum = <double>[0.0];
+      for (int i = 1; i < pts.length; i++) {
+        cum.add(cum[i - 1] +
+            _haversineM(pts[i - 1].latitude, pts[i - 1].longitude,
+                pts[i].latitude, pts[i].longitude));
+      }
+
+      final double straight0 = _haversineM(curLat, curLng, hLat, hLng);
+      _homeRoutePts = pts;
+      _homeRouteCum = cum;
+      _homeRouteTotalM = cum.last;
+      _homeRouteDurationS = (best['duration'] as num?)?.toDouble() ?? 0.0;
+      _homeRouteSeg = 0;
+      _homeRouteProfile = profile;
+      _homeRouteHomeLat = hLat;
+      _homeRouteHomeLng = hLng;
+      _homeOffRouteHits = 0;
+      if (straight0 > 50.0) {
+        _homeRoadFactor = (cum.last / straight0).clamp(1.0, 3.0).toDouble();
+      }
+
+      _updateHomeDistanceLive(
+          _homeLastFixLat ?? curLat, _homeLastFixLng ?? curLng);
+    } catch (_) {
+    } finally {
+      _homeRouteFetching = false;
+    }
+  }
+
+  // Kept for existing callers (weather refresh, Go Home button)
+  Future<void> _updateShortestRoadDistanceToHome(double curLat, double curLng,
+      {bool forceFetch = false}) async {
+    if (!_hasSavedHome) return;
+    if (forceFetch) {
+      _homeRouteFetchedAt = null;
+      await _fetchHomeRoute(curLat, curLng);
+    }
+    _updateHomeDistanceLive(curLat, curLng);
+  }
+
+  // Light GPS watcher: keeps the Home card live while the app is open and no
+  // journey is running (the journey stream feeds the engine otherwise).
+  Future<void> _startHomeWatch() async {
+    if (_isTracking || !_hasSavedHome || _homeWatchSub != null) return;
+    try {
+      final LocationPermission perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied ||
+          perm == LocationPermission.deniedForever) {
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      if (_homeWatchSub != null || _isTracking) return;
+      _homeWatchSub = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 12,
+        ),
+      ).listen((Position p) {
+        if (_isTracking || p.accuracy > 60.0) return;
+        _updateHomeDistanceLive(p.latitude, p.longitude);
+      }, onError: (_) {});
+      _refreshHomeDistanceOnce();
+    } catch (_) {}
+  }
+
+  Future<void> _stopHomeWatch() async {
+    final sub = _homeWatchSub;
+    _homeWatchSub = null;
+    await sub?.cancel();
+  }
+
+  Future<void> _refreshHomeDistanceOnce() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
+      );
+      if (!_isTracking) _updateHomeDistanceLive(pos.latitude, pos.longitude);
     } catch (_) {}
   }
 
@@ -1274,8 +1603,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       curLat = pos.latitude;
       curLng = pos.longitude;
     } catch (_) {
-      curLat = _lastLat;
-      curLng = _lastLng;
+      curLat = _homeLastFixLat ?? _lastLat;
+      curLng = _homeLastFixLng ?? _lastLng;
     }
 
     if (mounted) setState(() => _goingHomeLoading = false);
@@ -1339,7 +1668,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_profileKey, jsonEncode(_profile));
       await _writeDeviceBackup();
+      _invalidateHomeRoute();
       await _refreshWeatherAndHomeDistance(forceNewGps: true);
+      _startHomeWatch();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -1552,6 +1883,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!kVehicleOptions.contains(_profile['vehicleType'])) {
       _profile['vehicleType'] = 'Bike';
     }
+    gActiveVehicleType = (_profile['vehicleType'] ?? 'Bike').toString();
     _isEditingProfile = (_profile['name'] ?? '').toString().trim().isEmpty;
   }
 
@@ -1731,6 +2063,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     _syncProfileControllers();
     if (mounted) setState(() {});
+    _startHomeWatch();
   }
 
   Future<void> _saveTrips() async {
@@ -1817,6 +2150,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           ? 'My Room / Home'
           : _homeLabelCtrl.text.trim();
       _isEditingProfile = false;
+      gActiveVehicleType = (_profile['vehicleType'] ?? 'Bike').toString();
     });
 
     final prefs = await SharedPreferences.getInstance();
@@ -1853,15 +2187,20 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
+      _appInForeground = false;
+      _stopHomeWatch();
       if (_isTracking && _bubbleEnabled) {
         _showOrUpdateFloatingBubble();
       }
     } else if (state == AppLifecycleState.resumed) {
+      _appInForeground = true;
       _hideFloatingBubble();
       _resetBubbleDismissState();
       _checkGpsEnabledPrompt();
       if (_isTracking) {
         _pollBackgroundPositionFallback();
+      } else {
+        _startHomeWatch();
       }
     }
   }
@@ -1922,9 +2261,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final now = DateTime.now();
     _lastGpsPing = now;
+    _lastRealFixAt = now;
 
-    // Speed filter: ignore noise below 1.1 m/s (~4 km/h) when stationary
-    final double speedKmh = pos.speed >= 1.1 ? (pos.speed * 3.6) : 0.0;
+    // Walking is slower than the riding noise filter, so relax it for 'Walk'
+    final bool isWalking = (_profile['vehicleType'] ?? '').toString() == 'Walk';
+    final double minSpeedMs = isWalking ? 0.5 : 1.1;
+    final double minStepM = isWalking ? 6.0 : 14.0;
+
+    // Distance to Home is refreshed on EVERY accepted fix (even when standing)
+    _updateHomeDistanceLive(pos.latitude, pos.longitude);
+
+    // Speed filter: ignore noise below the minimum speed when stationary
+    final double speedKmh = pos.speed >= minSpeedMs ? (pos.speed * 3.6) : 0.0;
     if (speedKmh != _currentSpeedKmh || speedKmh > _maxSpeedKmh) {
       setState(() {
         _currentSpeedKmh = speedKmh;
@@ -1955,7 +2303,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
       // Require BOTH genuine physical displacement (> accuracy radius + 14m) AND real movement speed
       final double driftBuffer = math.max(18.0, pos.accuracy * 1.2);
-      final bool isGenuineMove = (pos.speed >= 1.1 && distMeters >= 14.0) ||
+      final bool isGenuineMove =
+          (pos.speed >= minSpeedMs && distMeters >= minStepM) ||
           (distMeters >= driftBuffer && pos.accuracy <= 15.0);
 
       if (isGenuineMove) {
@@ -1974,12 +2323,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         });
 
         _showOrUpdateFloatingBubble();
-
-        if (_hasSavedHome &&
-            (_lastHomeDistCalc == null ||
-                now.difference(_lastHomeDistCalc!).inSeconds >= 25)) {
-          _updateShortestRoadDistanceToHome(pos.latitude, pos.longitude);
-        }
 
         if (_totalKm >= _lastSpokenMilestoneKm + _voiceIntervalKm) {
           final int steps = (_totalKm / _voiceIntervalKm).floor();
@@ -2016,9 +2359,6 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ]);
         _statusMsg = 'GPS Locked (${pos.accuracy.round()}m)';
       });
-      if (_hasSavedHome) {
-        _updateShortestRoadDistanceToHome(pos.latitude, pos.longitude);
-      }
       _saveActiveSession();
       _broadcastLive();
     }
@@ -2847,12 +3187,25 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       lockedOngoing: true,
     );
 
+    _stopHomeWatch();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
         setState(
             () => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
         _broadcastLive();
+
+        // Keep speed honest + floating bubble live even if no new GPS fix
+        // arrives (the GPS stream stays silent while the rider is standing).
+        if (_elapsedSec % 3 == 0) {
+          final DateTime nowT = DateTime.now();
+          if (_currentSpeedKmh > 0 &&
+              _lastRealFixAt != null &&
+              nowT.difference(_lastRealFixAt!).inSeconds >= 12) {
+            setState(() => _currentSpeedKmh = 0.0);
+          }
+          if (!_appInForeground) _showOrUpdateFloatingBubble();
+        }
 
         if (_elapsedSec % 5 == 0) {
           _updateTopStatusNotification(
@@ -2924,6 +3277,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
     _broadcastLive();
     await _saveTrips();
+    if (_appInForeground) _startHomeWatch();
 
     _speakVoice(_voicePhraseFinish(savedKm));
 
@@ -3404,7 +3758,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${t('away_home')}: ${_awayFromHomeRoadKm != null ? '${_awayFromHomeRoadKm!.toStringAsFixed(2)} km' : '...'}',
+                                    '${t('away_home')}: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!) : '...'}${_homeEtaMin != null ? '  •  ~${_fmtEta(_homeEtaMin!)}' : ''}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                         fontSize: 13,
                                         fontWeight: FontWeight.bold),
@@ -3439,7 +3795,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         ),
                         onPressed:
                             _goingHomeLoading ? null : _navigateToSavedHome,
-                        icon: const Icon(Icons.navigation_rounded, size: 15),
+                        icon: Icon(
+                            getVehicleIcon(
+                                (_profile['vehicleType'] ?? 'Bike').toString()),
+                            size: 15),
                         label: Text(
                             _goingHomeLoading ? '...' : t('go_home'),
                             style: const TextStyle(
@@ -4569,6 +4928,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   onSelected: (_) {
                     setState(() {
                       _profile['vehicleType'] = v;
+                      gActiveVehicleType = v;
                       if (isElectricVehicle(v)) {
                         _mileageCtrl.text = '60';
                         _fuelCostCtrl.text = '30';
@@ -5930,7 +6290,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.postUrl(Uri.parse(endpoint));
       req.headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/$kCurrentVersion');
       req.write('data=${Uri.encodeComponent(query)}');
 
       final res = await req.close().timeout(const Duration(seconds: 7));
@@ -5990,7 +6350,7 @@ class _NearbyTabViewState extends State<_NearbyTabView> {
       final client = HttpClient();
       client.connectionTimeout = const Duration(seconds: 6);
       final req = await client.getUrl(uri);
-      req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
+      req.headers.set('User-Agent', 'JourneyTrackerApp/$kCurrentVersion');
       final res = await req.close().timeout(const Duration(seconds: 7));
       if (res.statusCode == 200) {
         final body = await res.transform(utf8.decoder).join();
@@ -6644,7 +7004,7 @@ class _SosSheetContentState extends State<_SosSheetContent> {
         final uri = Uri.parse(
             'https://nominatim.openstreetmap.org/reverse?format=json&lat=$_lat&lon=$_lng&zoom=16');
         final req = await client.getUrl(uri);
-        req.headers.set('User-Agent', 'JourneyTrackerApp/2.2.5');
+        req.headers.set('User-Agent', 'JourneyTrackerApp/$kCurrentVersion');
         final res = await req.close();
         if (res.statusCode == 200) {
           final body = await res.transform(utf8.decoder).join();
@@ -7034,6 +7394,34 @@ Widget _buildCompassButton(
   );
 }
 
+// Moving arrow on the live / replay map: just the arrow (no circle / ring),
+// with a navy outline and a soft golden glow so it stays visible on any map.
+Widget _buildNavArrow({double size = 32}) {
+  return SizedBox(
+    width: 48,
+    height: 48,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        Icon(
+          Icons.navigation_rounded,
+          size: size + 7,
+          color: kBrandMidnightNavy,
+          shadows: [
+            Shadow(
+                color: kBrandGoldenYellow.withOpacity(0.85), blurRadius: 16),
+            Shadow(
+                color: Colors.black.withOpacity(0.45),
+                blurRadius: 5,
+                offset: const Offset(0, 2)),
+          ],
+        ),
+        Icon(Icons.navigation_rounded, size: size, color: kBrandGoldenYellow),
+      ],
+    ),
+  );
+}
+
 double _calcBearing(LatLng start, LatLng end) {
   final lat1 = start.latitude * math.pi / 180;
   final lon1 = start.longitude * math.pi / 180;
@@ -7209,19 +7597,7 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
               height: 48,
               child: Transform.rotate(
                 angle: arrowRad,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: kBrandMidnightNavy,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: kBrandGoldenYellow, width: 2.5),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Colors.black.withOpacity(0.45), blurRadius: 6)
-                    ],
-                  ),
-                  child: const Icon(Icons.navigation_rounded,
-                      color: kBrandGoldenYellow, size: 30),
-                ),
+                child: _buildNavArrow(),
               ),
             ),
           );
@@ -7617,19 +7993,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             height: 48,
             child: Transform.rotate(
               angle: angle,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: kBrandMidnightNavy,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: kBrandGoldenYellow, width: 2.5),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Colors.black.withOpacity(0.45), blurRadius: 6)
-                  ],
-                ),
-                child: const Icon(Icons.navigation_rounded,
-                    color: kBrandGoldenYellow, size: 30),
-              ),
+              child: _buildNavArrow(),
             ),
           ),
         );
