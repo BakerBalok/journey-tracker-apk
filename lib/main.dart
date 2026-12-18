@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.3.0';
+const String kCurrentVersion = '2.3.1';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -33,6 +33,33 @@ const String kDirectApkDownloadUrl =
 const String kUpiId = 'Journeytraker@ptyes';
 const String kBackupFilePath =
     '/storage/emulated/0/Download/journey_tracker_backup.json';
+
+// ---------------------------------------------------------------------
+// LIVE LOCATION SHARING (see LIVE_SHARE_SETUP.md)
+// Backend = free Supabase project (database + 3 small SQL functions).
+// 1) Paste your Supabase Project URL and Publishable key below
+//    (the publishable key is meant to be public, it is safe in the app).
+// 2) Put track.html on GitHub Pages and check the page URL below.
+// Leave them empty and the app still works - only the
+// "Share live location" option asks you to finish the setup first.
+// ---------------------------------------------------------------------
+const String kLiveSupabaseUrl = 'https://fevujqwhnpidmfvveayq.supabase.co'; // e.g. https://abcdxyz.supabase.co
+const String kLiveSupabaseKey = 'sb_publishable_RqLylZdfMgpVm-7z1aUEWQ_5wN-Yk9a'; // e.g. sb_publishable_xxxxxxxx
+const String kLiveTrackPageUrl =
+    'https://bakerbalok.github.io/journey-tracker-apk/track.html';
+
+class _LiveShareDuration {
+  final String label;
+  final int minutes; // 0 = until the rider stops it
+  const _LiveShareDuration(this.label, this.minutes);
+}
+
+const List<_LiveShareDuration> kLiveShareDurations = [
+  _LiveShareDuration('15 minutes', 15),
+  _LiveShareDuration('1 hour', 60),
+  _LiveShareDuration('5 hours', 300),
+  _LiveShareDuration('Until I turn it off', 0),
+];
 
 // Official Journey Tracker Brand Palette
 const Color kBrandMidnightNavy = Color(0xFF061638);
@@ -185,10 +212,11 @@ Future<void> sendEmergencySms(String message) async {
   } catch (_) {}
 }
 
-Future<void> shareTextMessage(String text) async {
-  final uri = Uri.parse('https://wa.me/?text=${Uri.encodeComponent(text)}');
+// Opens the system share sheet: WhatsApp, WhatsApp Business, Telegram,
+// SMS, e-mail ... whatever the rider has installed.
+Future<void> shareTextMessage(String text, {String? subject}) async {
   try {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await Share.share(text, subject: subject);
   } catch (_) {}
 }
 
@@ -293,7 +321,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'cod_cash': 'COD Cash',
     'online_pay': 'Online Pay',
     'net_profit': 'Net Profit',
-    'share_report': 'Share Report (WhatsApp)',
+    'share_report': 'Share Report',
     'share_live': 'Share Live Location',
     'appearance_voice': 'Appearance, Bubble, Speed & Language',
     'floating_bubble': 'Floating Mini Bubble',
@@ -358,7 +386,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'cod_cash': 'ক্যাশ (COD)',
     'online_pay': 'অনলাইন আয়',
     'net_profit': 'আসল লাভ',
-    'share_report': 'রিপোর্ট শেয়ার (WhatsApp)',
+    'share_report': 'রিপোর্ট শেয়ার',
     'share_live': 'লাইভ লোকেশন শেয়ার',
     'appearance_voice': 'থিম, বাবেল, স্পিড ও ভাষা',
     'floating_bubble': 'ফ্লোটিং মিনি বাবেল (X-এ টানলে হাইড)',
@@ -424,7 +452,7 @@ const Map<String, Map<String, String>> kTranslations = {
     'cod_cash': 'COD कैश',
     'online_pay': 'ऑनलाइन पेमेंट',
     'net_profit': 'शुद्ध लाभ',
-    'share_report': 'रिपोर्ट शेयर (WhatsApp)',
+    'share_report': 'रिपोर्ट शेयर',
     'share_live': 'लाइव लोकेशन शेयर करें',
     'appearance_voice': 'थीम, बबल, स्पीड और भाषा',
     'floating_bubble': 'फ्लोटिंग मिनी बबल',
@@ -904,6 +932,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _appInForeground = true;
   DateTime? _lastRealFixAt;
   StreamSubscription<Position>? _homeWatchSub;
+  double? _prevHomeRoadM;
+
+  // ---- Live location sharing (link based, any app) ----
+  static const String _liveShareKey = 'live_share_v1';
+  String? _liveShareId;
+  DateTime? _liveShareUntil;
+  bool _liveShareAlways = false;
+  Timer? _liveShareTimer;
+  DateTime? _liveShareLastPushAt;
+  double? _liveShareLastLat;
+  double? _liveShareLastLng;
+  bool _liveSharePushing = false;
 
   String _filter = 'daily';
 
@@ -988,6 +1028,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _checkAndResumeActiveSession();
       await _checkGpsEnabledPrompt();
+      _resumeLiveShareIfAny();
       _refreshWeatherAndHomeDistance(forceNewGps: true);
       _startHomeWatch();
       _checkForAppUpdate();
@@ -1000,6 +1041,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _posSub?.cancel();
     _gpsSub?.cancel();
     _homeWatchSub?.cancel();
+    _liveShareTimer?.cancel();
     _timer?.cancel();
     _liveNotifier.dispose();
     _tts.stop();
@@ -1021,8 +1063,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _showOrUpdateFloatingBubble() async {
-    // Bubble is only for when the app is minimised (never over our own UI)
-    if (!_bubbleEnabled || !_isTracking || _appInForeground) return;
+    // Bubble stays on screen for the whole ride (also while this app is open)
+    // until the rider drags it to the X, or the ride is finished.
+    if (!_bubbleEnabled || !_isTracking) return;
     try {
       final bool hasPerm =
           await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
@@ -1321,6 +1364,24 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     _homeOffRouteHits = 0;
   }
 
+  // Vehicle changed in the profile -> drop the old route (car / bike / foot)
+  // and recalculate the distance to home for the new vehicle right away.
+  void _onVehicleChanged() {
+    if (_homeRoutePts.isNotEmpty &&
+        _homeRouteProfile == _currentRoutingProfile()) {
+      return;
+    }
+    _invalidateHomeRoute();
+    _homeRouteFetchedAt = null;
+    final double? la = _homeLastFixLat ?? _lastLat;
+    final double? ln = _homeLastFixLng ?? _lastLng;
+    if (la != null && ln != null) {
+      _updateHomeDistanceLive(la, ln);
+    } else {
+      _refreshHomeDistanceOnce();
+    }
+  }
+
   Future<TripData?> _httpGetJson(String url, {int timeoutSec = 8}) async {
     final client = HttpClient();
     try {
@@ -1436,6 +1497,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       roadM = straightM * _homeRoadFactor;
       needFetch = true;
     }
+
+    // Voice alert once when the rider gets within 150 m of home
+    if (_isTracking &&
+        _prevHomeRoadM != null &&
+        _prevHomeRoadM! > 150.0 &&
+        roadM <= 150.0) {
+      _speakVoice(_voicePhraseNearHome());
+    }
+    _prevHomeRoadM = roadM;
 
     if (needFetch) _fetchHomeRoute(curLat, curLng);
 
@@ -1846,6 +1916,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     return 'Over speed warning! You are riding at $spd kilometers per hour.';
   }
 
+  String _voicePhraseNearHome() {
+    if (widget.lang == 'bn') return 'আপনি বাড়ির কাছে পৌঁছে গেছেন।';
+    if (widget.lang == 'hi') return 'आप घर के पास पहुँच गए हैं।';
+    return 'You are almost home.';
+  }
+
   String _voicePhraseParking() {
     if (widget.lang == 'bn') return 'পার্কিং লোকেশন সেভ করা হয়েছে।';
     if (widget.lang == 'hi') return 'पार्किंग लोकेशन सेव हो गई है।';
@@ -2152,6 +2228,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       _isEditingProfile = false;
       gActiveVehicleType = (_profile['vehicleType'] ?? 'Bike').toString();
     });
+    _onVehicleChanged();
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_profileKey, jsonEncode(_profile));
@@ -2194,11 +2271,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
     } else if (state == AppLifecycleState.resumed) {
       _appInForeground = true;
-      _hideFloatingBubble();
-      _resetBubbleDismissState();
+      // NOTE: the bubble is NOT hidden / reset here any more - it keeps
+      // showing until the rider dismisses it or finishes the ride.
       _checkGpsEnabledPrompt();
       if (_isTracking) {
         _pollBackgroundPositionFallback();
+        _showOrUpdateFloatingBubble();
       } else {
         _startHomeWatch();
       }
@@ -2256,8 +2334,15 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   // Zero-Drift GPS Handler: Strictly ignores indoor cell/Wi-Fi drift when stationary
   void _handleIncomingPosition(Position pos) {
     if (!_isTracking) return;
-    // Reject low-accuracy indoor/tower readings (> 25m) so sitting still never adds false KM
-    if (pos.accuracy > 25.0) return;
+    // Reject low-accuracy indoor/tower readings (> 25m) so sitting still never adds false KM.
+    // Such a fix is never used for distance, but it can still tell us we have STOPPED.
+    if (pos.accuracy > 25.0) {
+      if (pos.speed < 0.5 && _currentSpeedKmh != 0.0) {
+        setState(() => _currentSpeedKmh = 0.0);
+        _showOrUpdateFloatingBubble();
+      }
+      return;
+    }
 
     final now = DateTime.now();
     _lastGpsPing = now;
@@ -2373,7 +2458,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           timeLimit: Duration(seconds: 6),
         ),
       );
-      _handleIncomingPosition(pos);
+      _onStreamPosition(pos);
     } catch (_) {}
   }
 
@@ -2471,44 +2556,486 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _shareLiveLocationNow() async {
-    if (!await _requestAllPermissions()) return;
-    setState(() => _statusMsg = 'Getting live location to share...');
-    double? lat;
-    double? lng;
+  // ======================================================================
+  //  SHARE LOCATION  (like WhatsApp: "current location" or "live location")
+  //  Everything goes through the system share sheet, so it can be sent to
+  //  WhatsApp, WhatsApp Business, Telegram, SMS, e-mail ... any app.
+  //
+  //  Live location = a private random link. The phone keeps uploading the
+  //  position to your Supabase project and the link opens track.html
+  //  (live map) in any browser. See LIVE_SHARE_SETUP.md.
+  // ======================================================================
+  bool get _liveShareActive => _liveShareId != null;
+
+  String get _sbUrl => kLiveSupabaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
+  bool get _liveShareConfigured =>
+      _sbUrl.isNotEmpty && kLiveSupabaseKey.trim().isNotEmpty;
+
+  // Entry point used by the share buttons (home screen + live map screen)
+  Future<void> _shareLiveLocationNow() => _showShareLocationSheet();
+
+  String _riderLine() {
+    final String rName = (_profile['name'] ?? '').toString();
+    if (rName.isEmpty) return '';
+    final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
+    final String vNo = (_profile['vehicleNo'] ?? '').toString();
+    return '👤 Rider: $rName ($vType${vNo.isNotEmpty ? ' • $vNo' : ''})\n';
+  }
+
+  Future<Position?> _quickPosition({int seconds = 8}) async {
     try {
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
+      return await Geolocator.getCurrentPosition(
+        locationSettings: LocationSettings(
           accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 6),
+          timeLimit: Duration(seconds: seconds),
         ),
       );
-      lat = pos.latitude;
-      lng = pos.longitude;
     } catch (_) {
-      lat = _lastLat;
-      lng = _lastLng;
+      return null;
+    }
+  }
+
+  String _liveShareRemainingText() {
+    if (_liveShareAlways || _liveShareUntil == null) return 'until you stop it';
+    final Duration left = _liveShareUntil!.difference(DateTime.now());
+    if (left.inSeconds <= 0) return 'ending...';
+    if (left.inMinutes >= 60) {
+      return '${left.inHours}h ${left.inMinutes % 60}m left';
+    }
+    return '${math.max(1, left.inMinutes)} min left';
+  }
+
+  Future<void> _showShareLocationSheet() async {
+    if (!mounted) return;
+    bool pickingDuration = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final List<Widget> items = <Widget>[];
+
+          if (pickingDuration) {
+            items.add(ListTile(
+              leading: const Icon(Icons.arrow_back_rounded),
+              title: const Text('Share live location for...',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              onTap: () => setSheet(() => pickingDuration = false),
+            ));
+            for (final _LiveShareDuration d in kLiveShareDurations) {
+              items.add(ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: widget.accentColor.withOpacity(0.18),
+                  child: Icon(
+                      d.minutes == 0
+                          ? Icons.all_inclusive_rounded
+                          : Icons.timer_rounded,
+                      color: widget.accentColor),
+                ),
+                title: Text(d.label,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _startLiveShare(d.minutes);
+                },
+              ));
+            }
+          } else {
+            if (_liveShareActive) {
+              items.add(Container(
+                margin: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.green.withOpacity(0.5)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.sensors_rounded,
+                            color: Colors.green, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                              'Live location is ON • ${_liveShareRemainingText()}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 13)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _shareLiveLink();
+                            },
+                            icon: const Icon(Icons.share_rounded, size: 16),
+                            label: const Text('Share link again'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.red,
+                                foregroundColor: Colors.white),
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _stopLiveShare();
+                            },
+                            icon: const Icon(Icons.stop_circle_rounded,
+                                size: 16),
+                            label: const Text('Stop'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ));
+            }
+            items.add(ListTile(
+              leading: CircleAvatar(
+                backgroundColor: widget.accentColor.withOpacity(0.18),
+                child: Icon(Icons.my_location_rounded,
+                    color: widget.accentColor),
+              ),
+              title: const Text('Share current location',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Send where you are right now (one time)'),
+              onTap: () {
+                Navigator.pop(ctx);
+                _shareCurrentLocationOnly();
+              },
+            ));
+            items.add(ListTile(
+              leading: CircleAvatar(
+                backgroundColor: widget.accentColor.withOpacity(0.18),
+                child: Icon(Icons.share_location_rounded,
+                    color: widget.accentColor),
+              ),
+              title: const Text('Share live location',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: const Text('Others follow you on a live map link'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => setSheet(() => pickingDuration = true),
+            ));
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 14, 8, 12),
+              child: Column(mainAxisSize: MainAxisSize.min, children: items),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  // One-time snapshot: plain Google Maps link through the share sheet
+  Future<void> _shareCurrentLocationOnly() async {
+    if (!await _requestAllPermissions()) return;
+    if (mounted) setState(() => _statusMsg = 'Getting current location...');
+    final Position? pos = await _quickPosition();
+    final double? lat = pos?.latitude ?? _homeLastFixLat ?? _lastLat;
+    final double? lng = pos?.longitude ?? _homeLastFixLng ?? _lastLng;
+    if (mounted) {
+      setState(() => _statusMsg = lat == null
+          ? 'Could not lock GPS location.'
+          : (_isTracking ? t('tracking') : t('ready')));
+    }
+    if (lat == null || lng == null) return;
+
+    final String link = 'https://www.google.com/maps?q=$lat,$lng';
+    await shareTextMessage(
+      '📍 My current location - Journey Tracker\n'
+      '${_riderLine()}'
+      '🗺 Open in maps: $link',
+      subject: 'My current location',
+    );
+  }
+
+  Future<void> _showLiveShareNotConfigured() async {
+    if (!mounted) return;
+    final bool? shareNow = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Live sharing not set up yet'),
+        content: const Text(
+            'Live location needs a free Supabase project and the track.html page. Follow LIVE_SHARE_SETUP.md (about 5 minutes) and paste your Project URL and Publishable key in kLiveSupabaseUrl / kLiveSupabaseKey.\n\nUntil then you can still share your current location.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Close')),
+          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Share current')),
+        ],
+      ),
+    );
+    if (shareNow == true) await _shareCurrentLocationOnly();
+  }
+
+  String _newLiveShareId() {
+    const String chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    final math.Random r = math.Random.secure();
+    return List<String>.generate(16, (_) => chars[r.nextInt(chars.length)])
+        .join();
+  }
+
+  // Calls one of the SQL functions (live_upsert / live_delete) on Supabase
+  Future<bool> _supabaseRpc(String fn, Map<String, dynamic> body) async {
+    final String base = _sbUrl;
+    final String key = kLiveSupabaseKey.trim();
+    if (base.isEmpty || key.isEmpty) return false;
+    final client = HttpClient();
+    try {
+      client.connectionTimeout = const Duration(seconds: 8);
+      final req = await client.postUrl(Uri.parse('$base/rest/v1/rpc/$fn'));
+      req.headers.set('Content-Type', 'application/json');
+      req.headers.set('apikey', key);
+      // New sb_publishable_ keys go ONLY in the apikey header; old anon keys
+      // are JWTs (start with eyJ) and also go in Authorization.
+      if (key.startsWith('eyJ')) {
+        req.headers.set('Authorization', 'Bearer $key');
+      }
+      final List<int> bytes = utf8.encode(jsonEncode(body));
+      req.headers.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(const Duration(seconds: 10));
+      await res.drain<void>().timeout(const Duration(seconds: 10));
+      return res.statusCode >= 200 && res.statusCode < 300;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<bool> _pushLiveShare(double lat, double lng,
+      {double speedKmh = 0.0, double heading = 0.0, double acc = 0.0}) async {
+    final String? id = _liveShareId;
+    if (id == null || _liveSharePushing) return false;
+    _liveSharePushing = true;
+    _liveShareLastPushAt = DateTime.now();
+    _liveShareLastLat = lat;
+    _liveShareLastLng = lng;
+    try {
+      final Map<String, dynamic> body = <String, dynamic>{
+        'id': id,
+        'lat': double.parse(lat.toStringAsFixed(6)),
+        'lng': double.parse(lng.toStringAsFixed(6)),
+        'spd': double.parse(speedKmh.toStringAsFixed(1)),
+        'hdg': (heading.isNaN || heading < 0) ? 0 : heading.round(),
+        'acc': acc.round(),
+        't': DateTime.now().millisecondsSinceEpoch,
+        'until': _liveShareUntil?.millisecondsSinceEpoch ?? 0,
+        'name': (_profile['name'] ?? '').toString(),
+        'veh': (_profile['vehicleType'] ?? 'Bike').toString(),
+        'vno': (_profile['vehicleNo'] ?? '').toString(),
+        'ride': _isTracking,
+        'km': _isTracking ? double.parse(_totalKm.toStringAsFixed(2)) : null,
+      };
+      return await _supabaseRpc('live_upsert', <String, dynamic>{'p': body});
+    } finally {
+      _liveSharePushing = false;
+    }
+  }
+
+  // Called for every GPS fix while a live session is running
+  void _pushLiveSharePosition(Position pos) {
+    if (!_liveShareActive || pos.accuracy > 80.0) return;
+    _liveShareLastLat = pos.latitude;
+    _liveShareLastLng = pos.longitude;
+    final DateTime now = DateTime.now();
+    final DateTime? last = _liveShareLastPushAt;
+    if (last != null && now.difference(last).inMilliseconds < 4000) return;
+    final double spd = pos.speed >= 1.1 ? pos.speed * 3.6 : 0.0;
+    _pushLiveShare(pos.latitude, pos.longitude,
+        speedKmh: spd, heading: pos.heading, acc: pos.accuracy);
+  }
+
+  void _startLiveShareTimer() {
+    _liveShareTimer?.cancel();
+    _liveShareTimer =
+        Timer.periodic(const Duration(seconds: 15), (_) => _liveShareTick());
+  }
+
+  // Every 15 s: stop when time is over, and send a heartbeat while standing
+  void _liveShareTick() {
+    if (!_liveShareActive) {
+      _liveShareTimer?.cancel();
+      return;
+    }
+    final DateTime now = DateTime.now();
+    if (!_liveShareAlways &&
+        _liveShareUntil != null &&
+        now.isAfter(_liveShareUntil!)) {
+      _stopLiveShare(auto: true);
+      return;
+    }
+    final DateTime? last = _liveShareLastPushAt;
+    if (_liveShareLastLat != null &&
+        _liveShareLastLng != null &&
+        (last == null || now.difference(last).inSeconds >= 15)) {
+      _pushLiveShare(_liveShareLastLat!, _liveShareLastLng!);
+    }
+  }
+
+  Future<void> _startLiveShare(int minutes) async {
+    if (!_liveShareConfigured) {
+      await _showLiveShareNotConfigured();
+      return;
+    }
+    if (!await _requestAllPermissions()) return;
+    if (mounted) setState(() => _statusMsg = 'Starting live location...');
+
+    final Position? pos = await _quickPosition();
+    final double? lat = pos?.latitude ?? _homeLastFixLat ?? _lastLat;
+    final double? lng = pos?.longitude ?? _homeLastFixLng ?? _lastLng;
+    if (lat == null || lng == null) {
+      if (mounted) setState(() => _statusMsg = 'Could not lock GPS location.');
+      return;
     }
 
-    if (lat != null && lng != null) {
-      final String rName = (_profile['name'] ?? '').toString();
-      final String vType = (_profile['vehicleType'] ?? 'Bike').toString();
-      final String vNo = (_profile['vehicleNo'] ?? '').toString();
-      final String statusLine = _isTracking
-          ? 'Active Ride: ${_totalKm.toStringAsFixed(2)} km (${_fmtHMS(_elapsedSec)})'
-          : 'Current Live Position';
-      final String mapLink = 'https://www.google.com/maps?q=$lat,$lng';
+    if (_liveShareActive) await _stopLiveShare(silent: true);
 
-      setState(() => _statusMsg = _isTracking ? t('tracking') : t('ready'));
-      await shareTextMessage(
-        '📍 *Live Location - Journey Tracker*\n'
-        '${rName.isNotEmpty ? '👤 Rider: $rName ($vType${vNo.isNotEmpty ? ' • $vNo' : ''})\n' : ''}'
-        '🚴 $statusLine\n'
-        '🗺 Track here: $mapLink',
+    final DateTime now = DateTime.now();
+    _liveShareId = _newLiveShareId();
+    _liveShareAlways = minutes == 0;
+    _liveShareUntil =
+        minutes == 0 ? null : now.add(Duration(minutes: minutes));
+    _liveShareLastPushAt = null;
+
+    final bool ok = await _pushLiveShare(lat, lng,
+        heading: pos?.heading ?? 0.0, acc: pos?.accuracy ?? 0.0);
+    if (!ok) {
+      _liveShareId = null;
+      _liveShareUntil = null;
+      _liveShareAlways = false;
+      if (mounted) {
+        setState(() => _statusMsg = _isTracking ? t('tracking') : t('ready'));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text(
+                  'Could not reach the live-share server. Check internet and the Supabase URL / key.')),
+        );
+      }
+      return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+        _liveShareKey,
+        jsonEncode({
+          'id': _liveShareId,
+          'until': _liveShareUntil?.millisecondsSinceEpoch ?? 0,
+        }));
+
+    _startLiveShareTimer();
+    if (!_isTracking) await _restartPositionStreamWithCurrentMode();
+    if (mounted) setState(() => _statusMsg = 'Live location sharing ON');
+    await _shareLiveLink();
+  }
+
+  Future<void> _shareLiveLink() async {
+    final String? id = _liveShareId;
+    if (id == null) return;
+    final String link = '$kLiveTrackPageUrl?id=$id';
+    final String until = (_liveShareAlways || _liveShareUntil == null)
+        ? 'until I turn it off'
+        : 'until ${DateFormat('hh:mm a').format(_liveShareUntil!)}';
+    await shareTextMessage(
+      '📍 Live Location - Journey Tracker\n'
+      '${_riderLine()}'
+      '⏱ Sharing $until\n'
+      '🗺 Follow me live: $link',
+      subject: 'My live location',
+    );
+  }
+
+  Future<void> _stopLiveShare({bool silent = false, bool auto = false}) async {
+    final String? id = _liveShareId;
+    if (id == null) return;
+    _liveShareTimer?.cancel();
+    _liveShareTimer = null;
+    _liveShareId = null;
+    _liveShareUntil = null;
+    _liveShareAlways = false;
+    _liveShareLastLat = null;
+    _liveShareLastLng = null;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_liveShareKey);
+
+    if (!_isTracking) {
+      await _posSub?.cancel();
+      _posSub = null;
+    }
+    if (mounted) {
+      setState(() {
+        if (!silent) {
+          _statusMsg = auto
+              ? 'Live location sharing ended'
+              : 'Live location sharing stopped';
+        }
+      });
+    }
+
+    // let an in-flight upload finish so it cannot re-create the data
+    for (int i = 0; i < 10 && _liveSharePushing; i++) {
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+    await _supabaseRpc('live_delete', <String, dynamic>{'p_id': id});
+
+    if (!silent && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(auto
+                ? 'Live location sharing time is over.'
+                : 'Live location sharing stopped.')),
       );
-    } else {
-      setState(() => _statusMsg = 'Could not lock GPS location.');
     }
+  }
+
+  // After an app restart: continue a running live session (or clean it up)
+  Future<void> _resumeLiveShareIfAny() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final String? raw = prefs.getString(_liveShareKey);
+      if (raw == null) return;
+      final TripData d = jsonDecode(raw);
+      final String id = (d['id'] ?? '').toString();
+      final int untilMs = (d['until'] as num?)?.toInt() ?? 0;
+      if (id.isEmpty) {
+        await prefs.remove(_liveShareKey);
+        return;
+      }
+      if (untilMs != 0 && DateTime.now().millisecondsSinceEpoch >= untilMs) {
+        await prefs.remove(_liveShareKey);
+        await _supabaseRpc('live_delete', <String, dynamic>{'p_id': id});
+        return;
+      }
+      _liveShareId = id;
+      _liveShareAlways = untilMs == 0;
+      _liveShareUntil =
+          untilMs == 0 ? null : DateTime.fromMillisecondsSinceEpoch(untilMs);
+      _startLiveShareTimer();
+      if (!_isTracking) await _restartPositionStreamWithCurrentMode();
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   Future<void> _showSosBottomSheet() async {
@@ -2625,6 +3152,41 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
         ],
       ),
+    );
+  }
+
+  // Customer pins of the running ride: show on map / go there / delete
+  void _showCustomerListSheet() {
+    showCustomerStopsSheet(
+      context,
+      stops: _customerStops,
+      accent: widget.accentColor,
+      onPreview: (Map cs) {
+        final double? myLat = _homeLastFixLat ?? _lastLat;
+        final double? myLng = _homeLastFixLng ?? _lastLng;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CustomerPinPreviewScreen(
+              name: (cs['name'] ?? 'Customer').toString(),
+              flat: (cs['flat'] ?? '').toString(),
+              time: (cs['time'] ?? '').toString(),
+              point: LatLng(
+                  (cs['lat'] as num).toDouble(), (cs['lng'] as num).toDouble()),
+              myPoint: (myLat != null && myLng != null)
+                  ? LatLng(myLat, myLng)
+                  : null,
+              accentColor: widget.accentColor,
+              langCode: widget.lang,
+            ),
+          ),
+        );
+      },
+      onDelete: (Map cs) async {
+        setState(() => _customerStops.remove(cs));
+        await _saveActiveSession();
+        _broadcastLive();
+      },
     );
   }
 
@@ -2929,7 +3491,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         '📈 Net Profit: ₹${prof.toStringAsFixed(0)}',
                       );
                     },
-                    child: const Text('WhatsApp'),
+                    child: const Text('Share'),
                   ),
                 ),
               );
@@ -3131,12 +3693,17 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       accuracy: _batterySaverMode
           ? LocationAccuracy.medium
           : LocationAccuracy.bestForNavigation,
-      distanceFilter: _batterySaverMode ? 20 : 10,
+      distanceFilter: _batterySaverMode ? 20 : 0,
       forceLocationManager: false,
       intervalDuration: Duration(seconds: _batterySaverMode ? 10 : 2),
-      foregroundNotificationConfig: const ForegroundNotificationConfig(
-        notificationTitle: 'Journey Tracker Active',
-        notificationText: 'Tracking distance & route in background',
+      foregroundNotificationConfig: ForegroundNotificationConfig(
+        notificationTitle:
+            _isTracking ? 'Journey Tracker Active' : 'Sharing live location',
+        notificationText: _isTracking
+            ? (_liveShareActive
+                ? 'Tracking route & sharing live location'
+                : 'Tracking distance & route in background')
+            : 'Journey Tracker is sharing your live location',
         enableWakeLock: true,
         enableWifiLock: true,
         setOngoing: true,
@@ -3145,7 +3712,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     await _posSub?.cancel();
     _posSub = Geolocator.getPositionStream(locationSettings: settings)
-        .listen(_handleIncomingPosition);
+        .listen(_onStreamPosition, onError: (_) {});
+  }
+
+  // One GPS stream feeds both the ride tracker and the live-share session
+  void _onStreamPosition(Position pos) {
+    if (_liveShareActive) _pushLiveSharePosition(pos);
+    if (_isTracking) _handleIncomingPosition(pos);
   }
 
   Future<void> _startJourney({bool isResume = false}) async {
@@ -3188,6 +3761,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     );
 
     _stopHomeWatch();
+    _showOrUpdateFloatingBubble();
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_startTime != null) {
@@ -3195,17 +3769,18 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
             () => _elapsedSec = DateTime.now().difference(_startTime!).inSeconds);
         _broadcastLive();
 
-        // Keep speed honest + floating bubble live even if no new GPS fix
-        // arrives (the GPS stream stays silent while the rider is standing).
-        if (_elapsedSec % 3 == 0) {
-          final DateTime nowT = DateTime.now();
-          if (_currentSpeedKmh > 0 &&
-              _lastRealFixAt != null &&
-              nowT.difference(_lastRealFixAt!).inSeconds >= 12) {
-            setState(() => _currentSpeedKmh = 0.0);
-          }
-          if (!_appInForeground) _showOrUpdateFloatingBubble();
+        // Speed must fall to 0 right away at a signal: GPS fixes arrive every
+        // ~2 s, so 5 s without any fix means we are standing / signal lost.
+        final DateTime nowT = DateTime.now();
+        if (_currentSpeedKmh > 0 &&
+            _lastRealFixAt != null &&
+            nowT.difference(_lastRealFixAt!).inSeconds >=
+                (_batterySaverMode ? 12 : 5)) {
+          setState(() => _currentSpeedKmh = 0.0);
+          _showOrUpdateFloatingBubble();
         }
+        // keep the bubble fresh (and bring it back if the system removed it)
+        if (_elapsedSec % 3 == 0) _showOrUpdateFloatingBubble();
 
         if (_elapsedSec % 5 == 0) {
           _updateTopStatusNotification(
@@ -3277,6 +3852,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     });
     _broadcastLive();
     await _saveTrips();
+    if (_liveShareActive) await _restartPositionStreamWithCurrentMode();
     if (_appInForeground) _startHomeWatch();
 
     _speakVoice(_voicePhraseFinish(savedKm));
@@ -4025,8 +4601,13 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                           ),
                         ),
                         onPressed: _shareLiveLocationNow,
-                        child:
-                            const Icon(Icons.share_location_rounded, size: 23),
+                        child: Badge(
+                          isLabelVisible: _liveShareActive,
+                          smallSize: 9,
+                          backgroundColor: Colors.greenAccent,
+                          child: const Icon(Icons.share_location_rounded,
+                              size: 23),
+                        ),
                       ),
                     ),
                   ],
@@ -4143,6 +4724,19 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                   tooltip: t('park_hist'),
                   icon: Icon(Icons.history, color: widget.accentColor, size: 21),
                   onPressed: _showParkingHistorySheet,
+                ),
+                IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 38, minHeight: 34),
+                  tooltip: 'Customer list',
+                  icon: Badge(
+                    isLabelVisible: _customerStops.isNotEmpty,
+                    label: Text('${_customerStops.length}',
+                        style: const TextStyle(fontSize: 9)),
+                    child: Icon(Icons.people_alt_rounded,
+                        color: widget.accentColor, size: 21),
+                  ),
+                  onPressed: _showCustomerListSheet,
                 ),
               ],
             ),
@@ -4940,6 +5534,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         _fuelCostCtrl.text = '105';
                       }
                     });
+                    _onVehicleChanged();
                   },
                 );
               }).toList(),
@@ -7394,6 +7989,272 @@ Widget _buildCompassButton(
   );
 }
 
+// Shared customer-pin list: show on map / go there / (optional) delete
+void showCustomerStopsSheet(
+  BuildContext context, {
+  required List stops,
+  required Color accent,
+  required void Function(Map stop) onPreview,
+  Future<void> Function(Map stop)? onDelete,
+}) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setSheet) {
+        final int n = stops.length;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Customer Pins ($n)',
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                if (n == 0)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text('No customer pinned yet.',
+                        style: TextStyle(color: Colors.grey)),
+                  )
+                else
+                  Flexible(
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: n,
+                      itemBuilder: (_, i) {
+                        final Map cs = stops[n - 1 - i] as Map; // newest first
+                        final String flat = (cs['flat'] ?? '').toString();
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFF0284C7),
+                              child: Icon(Icons.person_pin_circle_rounded,
+                                  color: Colors.white, size: 22),
+                            ),
+                            title: Text((cs['name'] ?? 'Customer').toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                    fontSize: 13, fontWeight: FontWeight.bold)),
+                            subtitle: Text(
+                                '${flat.isNotEmpty ? '$flat • ' : ''}${cs['time'] ?? ''}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12)),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Show on map',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(Icons.map_rounded, color: accent),
+                                  onPressed: () {
+                                    Navigator.pop(ctx);
+                                    onPreview(cs);
+                                  },
+                                ),
+                                IconButton(
+                                  tooltip: 'Go there',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.directions,
+                                      color: Colors.green),
+                                  onPressed: () => openGoogleMapsNav(
+                                    (cs['lat'] as num).toDouble(),
+                                    (cs['lng'] as num).toDouble(),
+                                  ),
+                                ),
+                                if (onDelete != null)
+                                  IconButton(
+                                    tooltip: 'Delete',
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.delete_outline,
+                                        color: Colors.red),
+                                    onPressed: () async {
+                                      await onDelete(cs);
+                                      setSheet(() {});
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+// Full-screen map showing ONE customer pin (and where the rider is) + Go there
+class CustomerPinPreviewScreen extends StatelessWidget {
+  final String name;
+  final String flat;
+  final String time;
+  final LatLng point;
+  final LatLng? myPoint;
+  final Color accentColor;
+  final String langCode;
+
+  const CustomerPinPreviewScreen({
+    super.key,
+    required this.name,
+    required this.flat,
+    required this.time,
+    required this.point,
+    required this.myPoint,
+    required this.accentColor,
+    required this.langCode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final Color fg = accentColor.computeLuminance() > 0.45
+        ? kBrandMidnightNavy
+        : kBrandPureWhite;
+    String distText = '';
+    if (myPoint != null) {
+      final double d = Geolocator.distanceBetween(myPoint!.latitude,
+          myPoint!.longitude, point.latitude, point.longitude);
+      distText = d < 1000
+          ? '${d.round()} m away (straight line)'
+          : '${(d / 1000).toStringAsFixed(2)} km away (straight line)';
+    }
+
+    return Scaffold(
+      appBar: AppBar(title: Text(name)),
+      body: Column(
+        children: [
+          Expanded(
+            child: FlutterMap(
+              options: MapOptions(initialCenter: point, initialZoom: 17),
+              children: [
+                TileLayer(
+                  urlTemplate:
+                      'https://mt1.google.com/vt/lyrs=m&hl=$langCode&x={x}&y={y}&z={z}',
+                  userAgentPackageName: 'com.rijude.journey_tracker',
+                ),
+                MarkerLayer(
+                  markers: [
+                    if (myPoint != null)
+                      Marker(
+                        point: myPoint!,
+                        width: 36,
+                        height: 36,
+                        child: const Icon(Icons.my_location_rounded,
+                            color: Colors.blueAccent, size: 28),
+                      ),
+                    Marker(
+                      point: point,
+                      width: 100,
+                      height: 64,
+                      child: _build3DPin(
+                        topColor: const Color(0xFF0284C7),
+                        bottomColor: kBrandMidnightNavy,
+                        icon: Icons.person_pin_circle_rounded,
+                        label: name,
+                        textColor: kBrandGoldenYellow,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            color: Theme.of(context).cardColor,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name,
+                    style: const TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 2),
+                Text(
+                    '${flat.isNotEmpty ? '$flat • ' : ''}Pinned at $time',
+                    style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+                if (distText.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(distText,
+                      style:
+                          const TextStyle(fontSize: 12.5, color: Colors.grey)),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentColor,
+                      foregroundColor: fg,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    onPressed: () =>
+                        openGoogleMapsNav(point.latitude, point.longitude),
+                    icon: const Icon(Icons.directions_rounded),
+                    label: const Text('Go there',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---- Speed analytics for the route history preview ----
+class _KmSplit {
+  final int km;
+  final double distKm;
+  final double avgKmh;
+  final double maxKmh;
+  final int seconds;
+  final bool partial;
+  final int pointIndex;
+  final LatLng pos;
+  const _KmSplit({
+    required this.km,
+    required this.distKm,
+    required this.avgKmh,
+    required this.maxKmh,
+    required this.seconds,
+    required this.partial,
+    required this.pointIndex,
+    required this.pos,
+  });
+}
+
+// slow (red) -> fast (blue)
+const List<Color> _kSpeedColors = [
+  Color(0xFFEF4444),
+  Color(0xFFF97316),
+  Color(0xFFEAB308),
+  Color(0xFF22C55E),
+  Color(0xFF38BDF8),
+];
+
+int _speedBucket(double v) {
+  if (v < 8) return 0;
+  if (v < 20) return 1;
+  if (v < 35) return 2;
+  if (v < 50) return 3;
+  return 4;
+}
+
 // Moving arrow on the live / replay map: just the arrow (no circle / ring),
 // with a navy outline and a soft golden glow so it stays visible on any map.
 Widget _buildNavArrow({double size = 32}) {
@@ -7498,7 +8359,23 @@ class _LiveMapScreenState extends State<LiveMapScreen> {
         title: Text(widget.title),
         actions: [
           IconButton(
-            tooltip: 'Share Live Location',
+            tooltip: 'Customer list',
+            icon: Icon(Icons.people_alt_rounded, color: widget.accentColor),
+            onPressed: () => showCustomerStopsSheet(
+              context,
+              stops: (widget.liveNotifier.value['customerStops'] as List?) ??
+                  <dynamic>[],
+              accent: widget.accentColor,
+              onPreview: (Map cs) {
+                _mapCtrl.move(
+                    LatLng((cs['lat'] as num).toDouble(),
+                        (cs['lng'] as num).toDouble()),
+                    17.5);
+              },
+            ),
+          ),
+          IconButton(
+            tooltip: 'Share Location',
             icon:
                 Icon(Icons.share_location_rounded, color: widget.accentColor),
             onPressed: widget.onShareLive,
@@ -7741,6 +8618,15 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
   late List _rawParks;
   late List _rawCustStops;
 
+  // speed analytics (only for trips that recorded a time for every point)
+  late List<double> _speedKmh;
+  late List<_KmSplit> _splits;
+  bool _hasRealTimes = false;
+  bool _showSpeedColors = true;
+  bool _showKmLabels = true;
+  double _avgKmh = 0.0;
+  double _maxKmh = 0.0;
+
   Timer? _animTimer;
   bool _isPlaying = false;
   int _animIndex = 0;
@@ -7800,6 +8686,8 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         }
       }
     }
+
+    _computeSpeedData(rawRoute, totalTripKm, totalDurSec);
 
     _animIndex = _allPoints.isNotEmpty ? _allPoints.length - 1 : 0;
   }
@@ -7870,6 +8758,354 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     );
   }
 
+  // ---------------------------------------------------------------
+  //  SPEED ANALYTICS
+  // ---------------------------------------------------------------
+  void _computeSpeedData(List rawRoute, double totalTripKm, int totalDurSec) {
+    final int n = _allPoints.length;
+    _speedKmh = List<double>.filled(n, 0.0);
+    _splits = <_KmSplit>[];
+    _hasRealTimes = n >= 2 &&
+        rawRoute.every((p) => p is List && p.length >= 3 && p[2] is num);
+    if (!_hasRealTimes || totalTripKm <= 0) {
+      _hasRealTimes = false;
+      return;
+    }
+
+    // speed at every point, smoothed over >= 6 s so GPS jitter never spikes
+    for (int i = 1; i < n; i++) {
+      int j = i - 1;
+      while (j > 0 &&
+          _pointTimes[i].difference(_pointTimes[j]).inMilliseconds < 6000) {
+        j--;
+      }
+      final double dtH =
+          _pointTimes[i].difference(_pointTimes[j]).inMilliseconds / 3600000.0;
+      final double dKm = _cumDistances[i] - _cumDistances[j];
+      double v = dtH > 0 ? dKm / dtH : 0.0;
+      if (v.isNaN || v.isInfinite || v < 0) v = 0.0;
+      if (v > 160.0) v = 160.0;
+      _speedKmh[i] = v;
+    }
+    _speedKmh[0] = _speedKmh[1];
+
+    // overall numbers
+    _avgKmh = totalDurSec > 0 ? totalTripKm / (totalDurSec / 3600.0) : 0.0;
+    final double storedMax =
+        (widget.trip['maxSpeedKmh'] as num?)?.toDouble() ?? 0.0;
+    double calcMax = 0.0;
+    for (final double v in _speedKmh) {
+      if (v > calcMax) calcMax = v;
+    }
+    _maxKmh = storedMax > 0 ? storedMax : calcMax;
+
+    // one row per kilometre (+ the last partial km)
+    int nextKm = 1;
+    DateTime segStartTime = _pointTimes.first;
+    double segStartKm = 0.0;
+    double segMax = 0.0;
+    for (int i = 1; i < n; i++) {
+      if (_speedKmh[i] > segMax) segMax = _speedKmh[i];
+      while (_cumDistances[i] >= nextKm.toDouble()) {
+        final double d0 = _cumDistances[i - 1];
+        final double d1 = _cumDistances[i];
+        double f = d1 > d0 ? (nextKm - d0) / (d1 - d0) : 1.0;
+        if (f < 0.0) f = 0.0;
+        if (f > 1.0) f = 1.0;
+        final int t0 = _pointTimes[i - 1].millisecondsSinceEpoch;
+        final int t1 = _pointTimes[i].millisecondsSinceEpoch;
+        final DateTime tKm =
+            DateTime.fromMillisecondsSinceEpoch(t0 + ((t1 - t0) * f).round());
+        final int secs = math.max(1, tKm.difference(segStartTime).inSeconds);
+        final double distKm = nextKm - segStartKm;
+        final LatLng a = _allPoints[i - 1];
+        final LatLng b = _allPoints[i];
+        _splits.add(_KmSplit(
+          km: nextKm,
+          distKm: distKm,
+          avgKmh: distKm / (secs / 3600.0),
+          maxKmh: segMax,
+          seconds: secs,
+          partial: false,
+          pointIndex: i,
+          pos: LatLng(a.latitude + (b.latitude - a.latitude) * f,
+              a.longitude + (b.longitude - a.longitude) * f),
+        ));
+        segStartTime = tKm;
+        segStartKm = nextKm.toDouble();
+        segMax = 0.0;
+        nextKm++;
+      }
+    }
+    final double remKm = totalTripKm - segStartKm;
+    if (remKm >= 0.05) {
+      final int secs =
+          math.max(1, _pointTimes.last.difference(segStartTime).inSeconds);
+      _splits.add(_KmSplit(
+        km: nextKm,
+        distKm: remKm,
+        avgKmh: remKm / (secs / 3600.0),
+        maxKmh: segMax,
+        seconds: secs,
+        partial: true,
+        pointIndex: n - 1,
+        pos: _allPoints.last,
+      ));
+    }
+  }
+
+  // Route line coloured by speed (consecutive same-colour pieces are merged)
+  List<Polyline> _speedPolylines(List<LatLng> pts) {
+    final List<Polyline> out = <Polyline>[];
+    if (pts.length < 2) return out;
+    int start = 0;
+    int curB = _speedBucket(_speedKmh[1]);
+    for (int i = 2; i < pts.length; i++) {
+      final int b = _speedBucket(_speedKmh[i]);
+      if (b != curB) {
+        out.add(Polyline(
+            points: pts.sublist(start, i),
+            color: _kSpeedColors[curB],
+            strokeWidth: 6.0));
+        start = i - 1;
+        curB = b;
+      }
+    }
+    out.add(Polyline(
+        points: pts.sublist(start),
+        color: _kSpeedColors[curB],
+        strokeWidth: 6.0));
+    return out;
+  }
+
+  String _fmtMS(int sec) {
+    final int h = sec ~/ 3600;
+    final int m = (sec % 3600) ~/ 60;
+    final int s = sec % 60;
+    final String ss = s.toString().padLeft(2, '0');
+    if (h > 0) return '${h}h ${m.toString().padLeft(2, '0')}m ${ss}s';
+    return '$m:$ss';
+  }
+
+  Widget _mapChip(
+      IconData icon, String label, bool active, VoidCallback onTap) {
+    return Material(
+      color: active
+          ? widget.accentColor
+          : kBrandMidnightNavy.withOpacity(0.92),
+      borderRadius: BorderRadius.circular(20),
+      elevation: 3,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon,
+                  size: 15,
+                  color: active ? kBrandMidnightNavy : widget.accentColor),
+              const SizedBox(width: 5),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                      color: active ? kBrandMidnightNavy : Colors.white)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpeedLegend() {
+    const List<String> labels = ['<8', '8-20', '20-35', '35-50', '50+'];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: kBrandMidnightNavy.withOpacity(0.92),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < labels.length; i++) ...[
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(
+                color: _kSpeedColors[i],
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(width: 3),
+            Text(labels[i],
+                style: const TextStyle(fontSize: 9.5, color: Colors.white)),
+            const SizedBox(width: 7),
+          ],
+          const Text('km/h',
+              style: TextStyle(fontSize: 9.5, color: kBrandIceBlue)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpeedBadge(double v) {
+    final Color c = _kSpeedColors[_speedBucket(v)];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: kBrandMidnightNavy.withOpacity(0.93),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: c, width: 2),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${v.round()}',
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: c,
+                  height: 1.0)),
+          const Text('km/h',
+              style: TextStyle(fontSize: 9.5, color: kBrandIceBlue)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKmSpeedLabel(_KmSplit sp) {
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: kBrandMidnightNavy.withOpacity(0.92),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+            color: _kSpeedColors[_speedBucket(sp.avgKmh)], width: 1.6),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${sp.km} km',
+              style: const TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.bold,
+                  color: kBrandGoldenYellow)),
+          Text('${sp.avgKmh.round()} km/h',
+              style: const TextStyle(fontSize: 9, color: Colors.white)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpeedSummary() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+                'Avg ${_avgKmh.toStringAsFixed(1)} km/h  •  Max ${_maxKmh.round()} km/h',
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: kBrandVibrantOrange)),
+          ),
+          TextButton.icon(
+            onPressed: _showSplitsSheet,
+            icon: Icon(Icons.format_list_numbered_rounded,
+                size: 16, color: widget.accentColor),
+            label: Text('Speed per km',
+                style: TextStyle(fontSize: 12, color: widget.accentColor)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // "1 km -> what speed" table. Tap a row to jump to that km on the map.
+  void _showSplitsSheet() {
+    if (_splits.isEmpty) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Speed per km',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(
+                  'Avg ${_avgKmh.toStringAsFixed(1)} km/h  •  Max ${_maxKmh.round()} km/h',
+                  style: const TextStyle(fontSize: 12.5, color: Colors.grey)),
+              const Text('Average includes time stopped at signals',
+                  style: TextStyle(fontSize: 11, color: Colors.grey)),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  itemCount: _splits.length,
+                  itemBuilder: (_, i) {
+                    final _KmSplit sp = _splits[i];
+                    final Color c = _kSpeedColors[_speedBucket(sp.avgKmh)];
+                    return ListTile(
+                      dense: true,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _mapCtrl.move(sp.pos, 16.5);
+                      },
+                      leading: CircleAvatar(
+                        radius: 16,
+                        backgroundColor: c,
+                        child: Text('${sp.km}',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black)),
+                      ),
+                      title: Text(
+                          sp.partial
+                              ? 'Last ${sp.distKm.toStringAsFixed(2)} km'
+                              : 'Km ${sp.km}',
+                          style: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                          'Avg ${sp.avgKmh.toStringAsFixed(1)} km/h  •  Max ${sp.maxKmh.round()} km/h',
+                          style: const TextStyle(fontSize: 12)),
+                      trailing: Text(_fmtMS(sp.seconds),
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showCustomersSheet() {
+    showCustomerStopsSheet(
+      context,
+      stops: _rawCustStops,
+      accent: widget.accentColor,
+      onPreview: (Map cs) {
+        _mapCtrl.move(
+            LatLng((cs['lat'] as num).toDouble(), (cs['lng'] as num).toDouble()),
+            17.5);
+      },
+    );
+  }
+
   String _fmtElapsed(Duration d) {
     final sec = d.inSeconds < 0 ? 0 : d.inSeconds;
     final h = sec ~/ 3600;
@@ -7900,6 +9136,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
     final Duration currentElapsed = _pointTimes.isNotEmpty
         ? _pointTimes[_animIndex].difference(_pointTimes.first)
         : Duration.zero;
+    final double curSpeed =
+        (_hasRealTimes && _animIndex < _speedKmh.length)
+            ? _speedKmh[_animIndex]
+            : 0.0;
 
     if (visiblePoints.isNotEmpty) {
       for (final s in _rawStops) {
@@ -7948,6 +9188,21 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
             ),
           ),
         );
+      }
+
+      // km markers: "1 km / 32 km/h" at the place where each km was completed
+      if (_showKmLabels && _hasRealTimes) {
+        for (final _KmSplit sp in _splits) {
+          if (sp.partial || sp.pointIndex > _animIndex) continue;
+          markers.add(
+            Marker(
+              point: sp.pos,
+              width: 62,
+              height: 34,
+              child: _buildKmSpeedLabel(sp),
+            ),
+          );
+        }
       }
 
       markers.add(
@@ -7999,6 +9254,13 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
         );
       }
     }
+
+    final List<Polyline> routeLines = (_showSpeedColors && _hasRealTimes)
+        ? _speedPolylines(visiblePoints)
+        : <Polyline>[
+            Polyline(
+                points: visiblePoints, color: routeLineCol, strokeWidth: 5.5),
+          ];
 
     return Scaffold(
       appBar: AppBar(
@@ -8056,16 +9318,43 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                                 'https://mt1.google.com/vt/lyrs=m&hl=${widget.langCode}&x={x}&y={y}&z={z}',
                             userAgentPackageName: 'com.rijude.journey_tracker',
                           ),
-                          PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                  points: visiblePoints,
-                                  color: routeLineCol,
-                                  strokeWidth: 5.5),
-                            ],
-                          ),
+                          PolylineLayer(polylines: routeLines),
                           MarkerLayer(markers: markers),
                         ],
+                      ),
+                      Positioned(
+                        top: 14,
+                        left: 14,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_hasRealTimes) ...[
+                              _mapChip(
+                                  Icons.speed_rounded,
+                                  'Speed colors',
+                                  _showSpeedColors,
+                                  () => setState(
+                                      () => _showSpeedColors = !_showSpeedColors)),
+                              const SizedBox(height: 6),
+                              _mapChip(
+                                  Icons.pin_drop_rounded,
+                                  'Km labels',
+                                  _showKmLabels,
+                                  () => setState(
+                                      () => _showKmLabels = !_showKmLabels)),
+                              const SizedBox(height: 6),
+                              _mapChip(Icons.format_list_numbered_rounded,
+                                  'Speed per km', false, _showSplitsSheet),
+                              const SizedBox(height: 6),
+                            ],
+                            if (_rawCustStops.isNotEmpty)
+                              _mapChip(
+                                  Icons.person_pin_circle_rounded,
+                                  'Customers (${_rawCustStops.length})',
+                                  false,
+                                  _showCustomersSheet),
+                          ],
+                        ),
                       ),
                       Positioned(
                         top: 14,
@@ -8075,6 +9364,18 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                           setState(() => _rotation = 0.0);
                         }, widget.accentColor),
                       ),
+                      if (_hasRealTimes)
+                        Positioned(
+                          top: 68,
+                          right: 14,
+                          child: _buildSpeedBadge(curSpeed),
+                        ),
+                      if (_hasRealTimes && _showSpeedColors)
+                        Positioned(
+                          left: 14,
+                          bottom: 12,
+                          child: _buildSpeedLegend(),
+                        ),
                     ],
                   ),
           ),
@@ -8134,7 +9435,10 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             color: Theme.of(context).cardColor,
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 Column(
@@ -8170,6 +9474,9 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
                         style: TextStyle(fontSize: 11.5, color: kBrandIceBlue)),
                   ],
                 ),
+              ],
+            ),
+            if (_hasRealTimes) _buildSpeedSummary(),
               ],
             ),
           ),
