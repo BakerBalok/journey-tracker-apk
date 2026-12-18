@@ -1,10 +1,10 @@
 {
-  "latest_version": "2.3.0",
+  "latest_version": "2.3.1",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Real-time Home distance: updates on every GPS fix (route-snapped, with ETA) in the Home card & floating bubble",
-    "Smart Go-To routes: Bike/Ev-Bike = two-wheeler, Cycle = bicycling, Walk = walking, Bus = transit, others = driving",
-    "New vehicle types: Walk & Bus. Cleaner live-map arrow (no ring, glowing highlight)",
-    "Fixes: stale speed in bubble when standing still, correct bike/foot routing engine"
+    "Share Location like WhatsApp: current location or live location (15 min / 1 hour / 5 hours / until stopped) to ANY app via link",
+    "Route history preview: speed colours on the route, speed per km, live speed while replaying",
+    "Customer list with map preview & Go there; floating bubble stays until you dismiss it or finish the ride",
+    "Faster 0 km/h at signals, Home distance follows your vehicle, Walk & Bus added"
   ]
 }
