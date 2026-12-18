@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Live Location • Journey Tracker</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --navy:#061638; --royal:#09275C; --gold:#FFD21F; --ice:#DCE6F7;
+          --green:#22c55e; --amber:#f59e0b; --red:#ef4444; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--navy); color: #fff;
+               font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #app { display: flex; flex-direction: column; height: 100%; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 8px;
+           padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+           background: var(--royal); border-bottom: 2px solid var(--gold); }
+  header h1 { font-size: 15px; margin: 0; font-weight: 700; }
+  .pill { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+          background: #334155; color: #fff; white-space: nowrap; }
+  .pill.live  { background: var(--green); color: #052e16; }
+  .pill.stale { background: var(--amber); color: #451a03; }
+  .pill.ended { background: var(--red); }
+  #map { flex: 1; min-height: 0; background: #0b1b3d; }
+  #msg { position: absolute; inset: 56px 0 0 0; display: none; align-items: center; justify-content: center;
+         text-align: center; padding: 24px; background: rgba(6,22,56,.94); z-index: 1000;
+         font-size: 17px; line-height: 1.5; }
+  .card { background: var(--royal); border-top: 2px solid var(--gold);
+          padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .name { font-size: 16px; font-weight: 700; }
+  .sub { font-size: 12.5px; color: var(--ice); margin-top: 2px; }
+  .stats { display: flex; gap: 18px; margin: 10px 0; }
+  .stat b { display: block; font-size: 18px; color: var(--gold); }
+  .stat span { font-size: 11.5px; color: var(--ice); }
+  .btns { display: flex; gap: 8px; }
+  .btn { flex: 1; text-align: center; padding: 10px; border-radius: 12px; font-weight: 700; font-size: 14px;
+         text-decoration: none; border: 1.5px solid var(--gold); color: var(--gold); background: transparent; }
+  .btn.primary { background: var(--gold); color: var(--navy); }
+  .rider { background: none; border: none; }
+  .rider .pulse { position: absolute; left: 7px; top: 7px; width: 30px; height: 30px; border-radius: 50%;
+                  background: rgba(255,210,31,.35); animation: pulse 1.8s ease-out infinite; }
+  .rider .dot { position: absolute; left: 15px; top: 15px; width: 14px; height: 14px; border-radius: 50%;
+                background: var(--gold); border: 3px solid var(--navy); box-shadow: 0 0 8px rgba(255,210,31,.9); }
+  .rider .arrow { position: absolute; left: 10px; top: 4px; width: 0; height: 0;
+                  border-left: 12px solid transparent; border-right: 12px solid transparent;
+                  border-bottom: 30px solid var(--gold); transform-origin: 12px 18px;
+                  filter: drop-shadow(0 0 4px rgba(6,22,56,.95)) drop-shadow(0 0 7px rgba(255,210,31,.8)); }
+  .rider .arrow.still { display: none; }
+  @keyframes pulse { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>📍 Live Location</h1>
+    <span id="status" class="pill">Connecting…</span>
+  </header>
+  <div id="map"></div>
+  <div id="msg"><div id="msgText"></div></div>
+  <div class="card" id="card" style="display:none">
+    <div class="row">
+      <div>
+        <div class="name" id="who">Rider</div>
+        <div class="sub" id="veh"></div>
+      </div>
+      <div class="sub" id="ago" style="text-align:right"></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="spd">0</b><span>km/h</span></div>
+      <div class="stat" id="kmBox" style="display:none"><b id="km">0</b><span>km this ride</span></div>
+      <div class="stat"><b id="until">—</b><span>sharing</span></div>
+    </div>
+    <div class="btns">
+      <a class="btn primary" id="gmaps" target="_blank" rel="noopener">Open in Google Maps</a>
+      <button class="btn" id="followBtn">Following ✓</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  // ---- fill these two after creating your Supabase project (see LIVE_SHARE_SETUP.md) ----
+  var SUPABASE_URL = '';   // e.g. https://abcdxyz.supabase.co
+  var SUPABASE_KEY = '';   // publishable key (sb_publishable_...) - safe to be public
+  var POLL_MS = 4000;
+
+  var qs = new URLSearchParams(location.search);
+  var id = qs.get('id') || '';
+  var base = SUPABASE_URL.replace(/\/+$/, '');
+  var el = function (x) { return document.getElementById(x); };
+
+  var idOk = /^[A-Za-z0-9_-]{8,64}$/.test(id);
+  var cfgOk = /^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(base) && SUPABASE_KEY.length > 20;
+
+  function setStatus(text, cls) {
+    var s = el('status');
+    s.textContent = text;
+    s.className = 'pill' + (cls ? ' ' + cls : '');
+  }
+  function showMsg(text) {
+    el('msgText').textContent = text;
+    el('msg').style.display = 'flex';
+    el('card').style.display = 'none';
+  }
+  function hideMsg() { el('msg').style.display = 'none'; }
+
+  if (!idOk) {
+    setStatus('Invalid link', 'ended');
+    showMsg('This live-location link is not valid.');
+    return;
+  }
+  if (!cfgOk) {
+    setStatus('Not set up', 'ended');
+    showMsg('This tracking page is not configured yet. Set SUPABASE_URL and SUPABASE_KEY at the top of track.html.');
+    return;
+  }
+
+  var map = L.map('map', { zoomControl: false }).setView([22.57, 88.36], 5);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
+  }).addTo(map);
+
+  var trail = L.polyline([], { color: '#FF9700', weight: 5, opacity: 0.9 }).addTo(map);
+  var marker = null;
+  var follow = true;
+  var firstFix = true;
+  var last = null;          // last data object
+  var lastLL = null;
+
+  var icon = L.divIcon({
+    className: 'rider',
+    html: '<div class="pulse"></div><div class="dot"></div><div class="arrow still" id="arrow"></div>',
+    iconSize: [44, 44], iconAnchor: [22, 22]
+  });
+
+  el('followBtn').addEventListener('click', function () {
+    follow = !follow;
+    this.textContent = follow ? 'Following ✓' : 'Follow';
+    if (follow && lastLL) map.setView(lastLL, Math.max(map.getZoom(), 16));
+  });
+  map.on('dragstart', function () {
+    follow = false;
+    el('followBtn').textContent = 'Follow';
+  });
+
+  function ago(sec) {
+    if (sec < 5) return 'just now';
+    if (sec < 60) return sec + ' s ago';
+    var m = Math.floor(sec / 60);
+    if (m < 60) return m + ' min ago';
+    var h = Math.floor(m / 60);
+    return h + ' h ' + (m % 60) + ' m ago';
+  }
+
+  function clearRider() {
+    if (marker) { map.removeLayer(marker); marker = null; }
+    trail.setLatLngs([]);
+    lastLL = null;
+    last = null;
+  }
+
+  function ended(text) {
+    clearRider();
+    setStatus('Sharing ended', 'ended');
+    showMsg(text);
+  }
+
+  function refreshAge() {
+    if (!last) return;
+    var sec = Math.max(0, Math.round((Date.now() - last.t) / 1000));
+    el('ago').textContent = 'Updated ' + ago(sec);
+    if (sec > 90) setStatus('Last seen ' + ago(sec), 'stale');
+    else setStatus('● LIVE', 'live');
+  }
+
+  function render(d) {
+    var now = Date.now();
+    if (d.until && now > d.until) { ended('Live sharing has ended.'); return; }
+    hideMsg();
+    last = d;
+
+    var ll = [Number(d.lat), Number(d.lng)];
+    if (!isFinite(ll[0]) || !isFinite(ll[1])) return;
+
+    if (!marker) marker = L.marker(ll, { icon: icon, interactive: false }).addTo(map);
+    else marker.setLatLng(ll);
+
+    var arrow = document.getElementById('arrow');
+    if (arrow) {
+      var moving = Number(d.spd) >= 3;
+      arrow.className = 'arrow' + (moving ? '' : ' still');
+      arrow.style.transform = 'rotate(' + (Number(d.hdg) || 0) + 'deg)';
+    }
+
+    var pts = trail.getLatLngs();
+    var prev = pts.length ? pts[pts.length - 1] : null;
+    if (!prev || map.distance(prev, ll) > 4) {
+      trail.addLatLng(ll);
+      if (pts.length > 2000) trail.setLatLngs(trail.getLatLngs().slice(-1500));
+    }
+    lastLL = ll;
+
+    if (firstFix) { map.setView(ll, 16); firstFix = false; }
+    else if (follow) map.panTo(ll, { animate: true });
+
+    el('card').style.display = 'block';
+    el('who').textContent = d.name ? d.name : 'Rider';
+    var vehTxt = (d.veh || '') + (d.vno ? ' • ' + d.vno : '');
+    el('veh').textContent = vehTxt;
+    el('spd').textContent = Math.round(Number(d.spd) || 0);
+    var kmBox = el('kmBox');
+    if (d.ride && typeof d.km === 'number') {
+      kmBox.style.display = 'block';
+      el('km').textContent = d.km.toFixed(2);
+    } else {
+      kmBox.style.display = 'none';
+    }
+    if (d.until) {
+      var left = Math.max(0, Math.round((d.until - now) / 60000));
+      el('until').textContent = left >= 60 ? Math.floor(left / 60) + 'h ' + (left % 60) + 'm left' : left + ' min left';
+    } else {
+      el('until').textContent = 'until stopped';
+    }
+    el('gmaps').href = 'https://www.google.com/maps?q=' + ll[0] + ',' + ll[1];
+    refreshAge();
+  }
+
+  var failures = 0;
+  function poll() {
+    var headers = { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' };
+    if (SUPABASE_KEY.indexOf('eyJ') === 0) headers['Authorization'] = 'Bearer ' + SUPABASE_KEY;   // legacy anon key
+    fetch(base + '/rest/v1/rpc/live_get?p_id=' + encodeURIComponent(id), { headers: headers, cache: 'no-store' })
+      .then(function (r) {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.json();
+      })
+      .then(function (d) {
+        failures = 0;
+        if (!d || typeof d !== 'object' || d.lat == null || d.lng == null) {
+          ended('This live location is not being shared right now.');
+        } else {
+          render(d);
+        }
+      })
+      .catch(function () {
+        failures++;
+        if (failures >= 2 && last) setStatus('Reconnecting…', 'stale');
+        else if (!last) setStatus('Connecting…');
+      });
+  }
+
+  poll();
+  setInterval(poll, POLL_MS);
+  setInterval(refreshAge, 1000);
+})();
+</script>
+</body>
+</html>
