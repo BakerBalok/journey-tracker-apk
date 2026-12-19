@@ -11,39 +11,40 @@
     #map { height: 100%; width: 100%; z-index: 1; }
     .top-bar {
       position: fixed; top: 12px; left: 12px; right: 12px; z-index: 1000;
-      background: rgba(6, 22, 56, 0.92); backdrop-filter: blur(8px);
+      background: rgba(6, 22, 56, 0.94); backdrop-filter: blur(8px);
       border: 1.5px solid #FFD21F; border-radius: 16px;
       padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
-      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
     }
-    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand { display: flex; align-items: center; gap: 9px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; animation: pulse 1.5s infinite; }
     @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
     .brand-title { font-weight: 800; font-size: 14px; color: #FFD21F; }
     .brand-sub { font-size: 11px; color: #DCE6F7; }
     .bottom-card {
       position: fixed; bottom: 14px; left: 12px; right: 12px; z-index: 1000;
-      background: rgba(9, 39, 92, 0.95); backdrop-filter: blur(8px);
+      background: rgba(9, 39, 92, 0.96); backdrop-filter: blur(8px);
       border: 1px solid #123B75; border-radius: 18px;
-      padding: 12px 14px; box-shadow: 0 -4px 20px rgba(0,0,0,0.35);
+      padding: 12px 14px; box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    }
+    .dist-badge {
+      display: none; text-align: center; margin-bottom: 8px;
+      padding: 6px 10px; border-radius: 10px; background: rgba(255, 151, 0, 0.22);
+      color: #FFD21F; font-size: 12.5px; font-weight: 700; border: 1px solid #FF9700;
     }
     .stats { display: flex; justify-content: space-around; text-align: center; margin-bottom: 10px; }
     .stat-val { font-size: 16px; font-weight: 800; color: #FFD21F; }
     .stat-lbl { font-size: 10.5px; color: #DCE6F7; margin-top: 2px; }
     .actions { display: flex; gap: 8px; }
     .btn {
-      flex: 1; padding: 10px 8px; border: none; border-radius: 12px;
+      flex: 1; padding: 11px 8px; border: none; border-radius: 12px;
       font-weight: 700; font-size: 12.5px; cursor: pointer; display: flex;
       align-items: center; justify-content: center; gap: 6px;
+      text-decoration: none;
     }
     .btn-follow { background: #FFD21F; color: #061638; }
     .btn-follow.active { background: #22c55e; color: #fff; }
-    .btn-nav { background: #123B75; color: #fff; border: 1px solid #FFD21F; text-decoration: none; }
-    .dist-badge {
-      display: none; text-align: center; margin-bottom: 8px;
-      padding: 5px 10px; border-radius: 10px; background: rgba(255, 151, 0, 0.2);
-      color: #FFD21F; font-size: 12px; font-weight: 700; border: 1px solid #FF9700;
-    }
+    .btn-nav { background: #123B75; color: #fff; border: 1.5px solid #FFD21F; }
   </style>
 </head>
 <body>
@@ -52,7 +53,7 @@
       <div class="dot" id="liveDot"></div>
       <div>
         <div class="brand-title" id="riderName">Journey Tracker Live</div>
-        <div class="brand-sub" id="statusText">Waiting for GPS signal...</div>
+        <div class="brand-sub" id="statusText">Loading GPS coordinates...</div>
       </div>
     </div>
     <div style="font-size:11px;color:#FFD21F;font-weight:700;" id="updatedAt">--:--</div>
@@ -61,7 +62,7 @@
   <div id="map"></div>
 
   <div class="bottom-card">
-    <div class="dist-badge" id="viewerDistBadge">Distance from you: -- km</div>
+    <div class="dist-badge" id="viewerDistBadge">Road distance from you: -- km</div>
     <div class="stats">
       <div>
         <div class="stat-val" id="totalKm">0.00 km</div>
@@ -73,19 +74,19 @@
       </div>
       <div>
         <div class="stat-val" id="lastSeen">--</div>
-        <div class="stat-lbl">Last Update</div>
+        <div class="stat-lbl">Status</div>
       </div>
     </div>
     <div class="actions">
-      <button class="btn btn-follow" id="followBtn" onclick="toggleFollow()">📍 Follow & Route</button>
-      <a class="btn btn-nav" id="gmapsBtn" target="_blank" href="#">🧭 Open in Maps</a>
+      <button class="btn btn-follow" id="followBtn" type="button" onclick="toggleFollow()">📍 Follow & Route</button>
+      <a class="btn btn-nav" id="gmapsBtn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps">🧭 Open in Maps</a>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    // Free Google Maps Tile Layer (no paid API key required)
     const map = L.map('map', { zoomControl: false }).setView([22.5726, 88.3639], 14);
+    // 100% Free Google Maps Tile Layer (No API Key needed)
     L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
       maxZoom: 20,
       attribution: 'Google Maps'
@@ -94,7 +95,6 @@
     let riderMarker = null;
     let viewerMarker = null;
     let routeLine = null;
-    let followLine = null;
     let riderPos = null;
     let viewerPos = null;
     let watchId = null;
@@ -108,10 +108,24 @@
     const speedParam = params.get('speed');
 
     if (nameParam) document.getElementById('riderName').textContent = decodeURIComponent(nameParam);
-    if (kmParam) document.getElementById('totalKm').textContent = parseFloat(kmParam).toFixed(2) + ' km';
-    if (speedParam) document.getElementById('liveSpeed').textContent = Math.round(parseFloat(speedParam)) + ' km/h';
+    if (kmParam && !isNaN(parseFloat(kmParam))) {
+      document.getElementById('totalKm').textContent = parseFloat(kmParam).toFixed(2) + ' km';
+    }
+    if (speedParam && !isNaN(parseFloat(speedParam))) {
+      document.getElementById('liveSpeed').textContent = Math.round(parseFloat(speedParam)) + ' km/h';
+    }
 
-    function calcDistanceKm(lat1, lon1, lat2, lon2) {
+    function updateGoogleMapsButton() {
+      const btn = document.getElementById('gmapsBtn');
+      if (!riderPos) return;
+      if (viewerPos) {
+        btn.href = `https://www.google.com/maps/dir/?api=1&origin=${viewerPos[0]},${viewerPos[1]}&destination=${riderPos[0]},${riderPos[1]}&travelmode=two_wheeler`;
+      } else {
+        btn.href = `https://www.google.com/maps/dir/?api=1&destination=${riderPos[0]},${riderPos[1]}&travelmode=two_wheeler`;
+      }
+    }
+
+    function calcStraightKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -121,11 +135,45 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    async function drawRoadRouteAndDistance() {
+      if (!riderPos || !viewerPos) return;
+      const badge = document.getElementById('viewerDistBadge');
+      badge.style.display = 'block';
+
+      try {
+        const url = `https://router.project-osrm.org/route/v1/driving/${viewerPos[1]},${viewerPos[0]};${riderPos[1]},${riderPos[0]}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.routes && data.routes.length > 0) {
+            const r = data.routes[0];
+            const roadKm = r.distance / 1000.0;
+            badge.textContent = `Road distance from you: ${roadKm.toFixed(2)} km`;
+            const coords = r.geometry.coordinates.map(c => [c[1], c[0]]);
+            if (routeLine) map.removeLayer(routeLine);
+            routeLine = L.polyline(coords, { color: '#FF9700', weight: 5, opacity: 0.9 }).addTo(map);
+            map.fitBounds(routeLine.getBounds(), { padding: [70, 70] });
+            updateGoogleMapsButton();
+            return;
+          }
+        }
+      } catch (_) {}
+
+      const fallbackKm = calcStraightKm(viewerPos[0], viewerPos[1], riderPos[0], riderPos[1]);
+      badge.textContent = `Approx. distance from you: ${fallbackKm.toFixed(2)} km`;
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline([viewerPos, riderPos], {
+        color: '#FFD21F', weight: 4, dashArray: '8, 8'
+      }).addTo(map);
+      map.fitBounds(L.latLngBounds([viewerPos, riderPos]), { padding: [70, 70] });
+      updateGoogleMapsButton();
+    }
+
     function updateRiderPosition(lat, lng) {
       riderPos = [lat, lng];
       const icon = L.divIcon({
         className: 'custom-rider',
-        html: `<div style="width:20px;height:20px;background:#FF9700;border:3px solid #fff;border-radius:50%;box-shadow:0 0 10px rgba(255,151,0,0.8);"></div>`,
+        html: `<div style="width:20px;height:20px;background:#FF9700;border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(255,151,0,0.9);"></div>`,
         iconSize: [20, 20],
         iconAnchor: [10, 10]
       });
@@ -141,28 +189,9 @@
       document.getElementById('updatedAt').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       document.getElementById('lastSeen').textContent = 'Live';
       document.getElementById('statusText').textContent = 'Tracking live location';
-      document.getElementById('gmapsBtn').href = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
+      updateGoogleMapsButton();
 
-      updateFollowLine();
-    }
-
-    function updateFollowLine() {
-      if (!riderPos || !viewerPos) return;
-      const dist = calcDistanceKm(viewerPos[0], viewerPos[1], riderPos[0], riderPos[1]);
-      const badge = document.getElementById('viewerDistBadge');
-      badge.style.display = 'block';
-      badge.textContent = `Distance from you: ${dist.toFixed(2)} km`;
-
-      if (!followLine) {
-        followLine = L.polyline([viewerPos, riderPos], {
-          color: '#FFD21F', weight: 4, dashArray: '8, 8'
-        }).addTo(map);
-      } else {
-        followLine.setLatLngs([viewerPos, riderPos]);
-      }
-
-      document.getElementById('gmapsBtn').href =
-        `https://www.google.com/maps/dir/?api=1&origin=${viewerPos[0]},${viewerPos[1]}&destination=${riderPos[0]},${riderPos[1]}&travelmode=driving`;
+      if (viewerPos) drawRoadRouteAndDistance();
     }
 
     function toggleFollow() {
@@ -173,13 +202,14 @@
         watchId = null;
         btn.classList.remove('active');
         btn.textContent = '📍 Follow & Route';
-        if (followLine) { map.removeLayer(followLine); followLine = null; }
+        if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
         document.getElementById('viewerDistBadge').style.display = 'none';
+        updateGoogleMapsButton();
         return;
       }
 
       if (!navigator.geolocation) {
-        alert('Geolocation is not supported by your browser.');
+        alert('Your browser does not support GPS location.');
         return;
       }
 
@@ -191,7 +221,7 @@
         viewerPos = [pos.coords.latitude, pos.coords.longitude];
         const vIcon = L.divIcon({
           className: 'custom-viewer',
-          html: `<div style="width:16px;height:16px;background:#38BDF8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 8px #38BDF8;"></div>`,
+          html: `<div style="width:16px;height:16px;background:#38BDF8;border:3px solid #fff;border-radius:50%;box-shadow:0 0 10px #38BDF8;"></div>`,
           iconSize: [16, 16],
           iconAnchor: [8, 8]
         });
@@ -202,17 +232,20 @@
           viewerMarker.setLatLng(viewerPos);
         }
 
-        updateFollowLine();
-        if (riderPos) {
-          map.fitBounds(L.latLngBounds([viewerPos, riderPos]), { padding: [70, 70] });
-        }
+        drawRoadRouteAndDistance();
       }, () => {
-        alert('Please allow Location access to see distance & route.');
-      }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 });
+        isFollowing = false;
+        btn.classList.remove('active');
+        btn.textContent = '📍 Follow & Route';
+        alert('Please allow Location permission in your browser to see distance & route.');
+      }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
     }
 
     if (!isNaN(initLat) && !isNaN(initLng)) {
       updateRiderPosition(initLat, initLng);
+    } else {
+      document.getElementById('statusText').textContent = 'No coordinates found in link';
+      document.getElementById('lastSeen').textContent = 'No GPS';
     }
   </script>
 </body>
