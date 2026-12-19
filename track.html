@@ -53,7 +53,7 @@
       <div class="dot" id="liveDot"></div>
       <div>
         <div class="brand-title" id="riderName">Journey Tracker Live</div>
-        <div class="brand-sub" id="statusText">Loading GPS coordinates...</div>
+        <div class="brand-sub" id="statusText">Connecting to live ride...</div>
       </div>
     </div>
     <div style="font-size:11px;color:#FFD21F;font-weight:700;" id="updatedAt">--:--</div>
@@ -79,14 +79,20 @@
     </div>
     <div class="actions">
       <button class="btn btn-follow" id="followBtn" type="button" onclick="toggleFollow()">📍 Follow & Route</button>
-      <a class="btn btn-nav" id="gmapsBtn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps">🧭 Open in Maps</a>
+      <a class="btn btn-nav" id="gmapsBtn" target="_blank" rel="noopener noreferrer" href="#">🧭 Open in Maps</a>
     </div>
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    // === PASTE YOUR SUPABASE DETAILS FROM GIT HISTORY HERE ===
+    const SUPABASE_URL = 'https://fevujqwhnpidmfvveayq.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_RqLylZdfMgpVm-7z1aUEWQ_5wN-Yk9a';
+    const TABLE_NAME = 'live_locations'; // Change if your SQL table has a different name
+    // =========================================================
+
     const map = L.map('map', { zoomControl: false }).setView([22.5726, 88.3639], 14);
-    // 100% Free Google Maps Tile Layer (No API Key needed)
+    // Free Google Maps Tile Layer
     L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
       maxZoom: 20,
       attribution: 'Google Maps'
@@ -101,23 +107,16 @@
     let isFollowing = false;
 
     const params = new URLSearchParams(window.location.search);
+    const shareId = params.get('id');
     const initLat = parseFloat(params.get('lat'));
     const initLng = parseFloat(params.get('lng'));
-    const nameParam = params.get('name');
-    const kmParam = params.get('km');
-    const speedParam = params.get('speed');
-
-    if (nameParam) document.getElementById('riderName').textContent = decodeURIComponent(nameParam);
-    if (kmParam && !isNaN(parseFloat(kmParam))) {
-      document.getElementById('totalKm').textContent = parseFloat(kmParam).toFixed(2) + ' km';
-    }
-    if (speedParam && !isNaN(parseFloat(speedParam))) {
-      document.getElementById('liveSpeed').textContent = Math.round(parseFloat(speedParam)) + ' km/h';
-    }
 
     function updateGoogleMapsButton() {
       const btn = document.getElementById('gmapsBtn');
-      if (!riderPos) return;
+      if (!riderPos) {
+        btn.href = 'https://www.google.com/maps';
+        return;
+      }
       if (viewerPos) {
         btn.href = `https://www.google.com/maps/dir/?api=1&origin=${viewerPos[0]},${viewerPos[1]}&destination=${riderPos[0]},${riderPos[1]}&travelmode=two_wheeler`;
       } else {
@@ -169,7 +168,7 @@
       updateGoogleMapsButton();
     }
 
-    function updateRiderPosition(lat, lng) {
+    function updateRiderPosition(lat, lng, km, speed, name, isLive = true) {
       riderPos = [lat, lng];
       const icon = L.divIcon({
         className: 'custom-rider',
@@ -185,13 +184,62 @@
         riderMarker.setLatLng(riderPos);
       }
 
+      if (name) document.getElementById('riderName').textContent = name;
+      if (km !== undefined && km !== null && !isNaN(Number(km))) {
+        document.getElementById('totalKm').textContent = Number(km).toFixed(2) + ' km';
+      }
+      if (speed !== undefined && speed !== null && !isNaN(Number(speed))) {
+        document.getElementById('liveSpeed').textContent = Math.round(Number(speed)) + ' km/h';
+      }
+
       const now = new Date();
       document.getElementById('updatedAt').textContent = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      document.getElementById('lastSeen').textContent = 'Live';
-      document.getElementById('statusText').textContent = 'Tracking live location';
+      document.getElementById('lastSeen').textContent = isLive ? 'Live' : 'Ended';
+      document.getElementById('statusText').textContent = isLive ? 'Tracking live location' : 'Ride ended';
       updateGoogleMapsButton();
 
       if (viewerPos) drawRoadRouteAndDistance();
+    }
+
+    async function fetchSupabaseLiveLocation() {
+      if (!shareId || SUPABASE_URL.includes('YOUR_SUPABASE')) {
+        document.getElementById('statusText').textContent = 'Add Supabase URL & Key in track.html';
+        return;
+      }
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_NAME}?id=eq.${encodeURIComponent(shareId)}&select=*`, {
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+        if (!res.ok) {
+          document.getElementById('statusText').textContent = 'Error loading live ride';
+          return;
+        }
+        const rows = await res.json();
+        if (!rows || rows.length === 0) {
+          document.getElementById('statusText').textContent = 'Live session not found or expired';
+          document.getElementById('lastSeen').textContent = 'Offline';
+          return;
+        }
+        const row = rows[0];
+        const lat = parseFloat(row.lat ?? row.latitude);
+        const lng = parseFloat(row.lng ?? row.longitude);
+        if (!isNaN(lat) && !isNaN(lng)) {
+          const isActive = row.is_active !== false && row.active !== false;
+          updateRiderPosition(
+            lat,
+            lng,
+            row.distance_km ?? row.total_km ?? 0,
+            row.speed_kmh ?? row.speed ?? 0,
+            row.rider_name ?? row.name ?? 'Journey Tracker Live',
+            isActive
+          );
+        }
+      } catch (_) {
+        document.getElementById('statusText').textContent = 'Network error — retrying...';
+      }
     }
 
     function toggleFollow() {
@@ -241,10 +289,13 @@
       }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 });
     }
 
-    if (!isNaN(initLat) && !isNaN(initLng)) {
-      updateRiderPosition(initLat, initLng);
+    if (shareId) {
+      fetchSupabaseLiveLocation();
+      setInterval(fetchSupabaseLiveLocation, 5000);
+    } else if (!isNaN(initLat) && !isNaN(initLng)) {
+      updateRiderPosition(initLat, initLng, params.get('km'), params.get('speed'), params.get('name'), true);
     } else {
-      document.getElementById('statusText').textContent = 'No coordinates found in link';
+      document.getElementById('statusText').textContent = 'No live ride ID in link';
       document.getElementById('lastSeen').textContent = 'No GPS';
     }
   </script>
