@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.3.1';
+const String kCurrentVersion = '2.3.3';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -515,7 +515,9 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString('theme_mode_v2') ?? 'dark';
     int idx = prefs.getInt('accent_idx_v2') ?? 0;
-    if (idx < 0 || idx >= kAccentColors.length) idx = 0;
+    if (idx < 0 || idx >= kAccentColors.length) idx = 0
+    final hasActiveRide = prefs.getString('active_session_v2') != null;
+if (hasActiveRide) _showSplash = false;
     setState(() {
       _themeMode = savedTheme == 'light' ? ThemeMode.light : ThemeMode.dark;
       _colorIndex = idx;
@@ -819,6 +821,16 @@ class _AnimatedSplashScreenState extends State<AnimatedSplashScreen>
                 ),
               ),
               const SizedBox(height: 24),
+              const SizedBox(height: 6),
+const Text(
+  'Developed by Riju De',
+  style: TextStyle(
+    fontSize: 12,
+    color: kBrandGoldenYellow,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.8,
+  ),
+),
             ],
           ),
         ),
@@ -9278,7 +9290,7 @@ class _RouteMapScreenState extends State<RouteMapScreen> {
       ),
       floatingActionButton: _allPoints.length >= 2
           ? Padding(
-              padding: const EdgeInsets.only(bottom: 132),
+              padding: const EdgeInsets.only(bottom: 170),
               child: FloatingActionButton.extended(
                 onPressed: _togglePreview,
                 backgroundColor:
