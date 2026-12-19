@@ -515,7 +515,7 @@ class _JourneyTrackerAppState extends State<JourneyTrackerApp> {
     final prefs = await SharedPreferences.getInstance();
     final savedTheme = prefs.getString('theme_mode_v2') ?? 'dark';
     int idx = prefs.getInt('accent_idx_v2') ?? 0;
-    if (idx < 0 || idx >= kAccentColors.length) idx = 0
+    if (idx < 0 || idx >= kAccentColors.length) idx = 0;
     final hasActiveRide = prefs.getString('active_session_v2') != null;
 if (hasActiveRide) _showSplash = false;
     setState(() {
