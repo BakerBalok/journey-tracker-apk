@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.3.4';
+const String kCurrentVersion = '2.3.5';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
