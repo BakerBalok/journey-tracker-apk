@@ -24,7 +24,7 @@ import 'package:url_launcher/url_launcher.dart';
 typedef TripData = Map<String, dynamic>;
 typedef ChartBar = Map<String, dynamic>;
 
-const String kCurrentVersion = '2.3.5';
+const String kCurrentVersion = '2.3.4';
 const String kAppVersion = 'App Version $kCurrentVersion';
 const String kVersionJsonUrl =
     'https://raw.githubusercontent.com/BakerBalok/journey-tracker-apk/main/version.json';
@@ -937,7 +937,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   bool _homeRouteFetching = false;
   DateTime? _homeRouteFetchedAt;
   int _homeOffRouteHits = 0;
-  double _homeRoadFactor = 1.0;
+  double _homeRoadFactor = 1.3; // typical road / straight-line ratio until the real route arrives
+  bool _homeDistIsEstimate = true; // true = straight-line estimate, false = real road route
   int? _homeEtaMin;
   double? _homeLastFixLat;
   double? _homeLastFixLng;
@@ -1083,7 +1084,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
           await _bubbleChannel.invokeMethod('hasOverlayPermission') ?? false;
       if (hasPerm) {
         final String homeStr = _hasSavedHome
-            ? 'Home: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!, upper: true) : '...'}'
+            ? 'Home: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!, upper: true, approx: _homeDistIsEstimate) : '...'}'
             : 'Active Ride';
         await _bubbleChannel.invokeMethod('showBubble', {
           'homeText': homeStr,
@@ -1354,12 +1355,16 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
   //     (no network needed).  Home card + floating bubble update together.
   //  3) If the rider leaves the route a fresh route is fetched automatically.
   // ======================================================================
-  String _currentRoutingProfile() =>
-      getRoutingProfile((_profile['vehicleType'] ?? 'Bike').toString());
+  // Distance to Home is ALWAYS calculated like a two-wheeler trip (car roads
+  // are the closest free routing data for a bike), whatever vehicle is chosen
+  // in the profile - the same way the Go Home button opens Google Maps.
+  String _currentRoutingProfile() => 'car';
 
-  String _fmtHomeDist(double km, {bool upper = false}) {
-    if (km < 1.0) return '${(km * 1000).round()} m';
-    return '${km.toStringAsFixed(2)} ${upper ? 'KM' : 'km'}';
+  // approx = true -> "~" in front (still a straight-line estimate, route not loaded yet)
+  String _fmtHomeDist(double km, {bool upper = false, bool approx = false}) {
+    final String p = approx ? '~' : '';
+    if (km < 1.0) return '$p${(km * 1000).round()} m';
+    return '$p${km.toStringAsFixed(2)} ${upper ? 'KM' : 'km'}';
   }
 
   String _fmtEta(int min) {
@@ -1487,6 +1492,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     double roadM;
     int? etaMin;
     bool needFetch = false;
+    bool estimate = false;
 
     if (_homeRoutePts.length >= 2) {
       final _RouteSnap snap = _snapToHomeRoute(curLat, curLng);
@@ -1496,9 +1502,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       } else {
         _homeOffRouteHits++;
         if (_homeOffRouteHits >= 2) needFetch = true;
-        roadM = snap.offRouteM <= 250.0
-            ? snap.remainingM + snap.offRouteM
-            : straightM * _homeRoadFactor;
+        if (snap.offRouteM <= 250.0) {
+          roadM = snap.remainingM + snap.offRouteM;
+        } else {
+          roadM = straightM * _homeRoadFactor;
+          estimate = true;
+        }
       }
       if (_homeRouteTotalM > 0.0 && _homeRouteDurationS > 0.0) {
         final double frac =
@@ -1508,6 +1517,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     } else {
       roadM = straightM * _homeRoadFactor;
       needFetch = true;
+      estimate = true;
     }
 
     // Voice alert once when the rider gets within 150 m of home
@@ -1524,10 +1534,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final double newKm = roadM / 1000.0;
     final bool changed = _awayFromHomeRoadKm == null ||
         (_awayFromHomeRoadKm! - newKm).abs() >= 0.003 ||
-        etaMin != _homeEtaMin;
+        etaMin != _homeEtaMin ||
+        estimate != _homeDistIsEstimate;
     if (!changed) return;
 
     _awayFromHomeRoadKm = newKm;
+    _homeDistIsEstimate = estimate;
     _homeEtaMin = etaMin;
     _lastHomeDistCalc = DateTime.now();
     if (mounted) setState(() {});
@@ -1538,7 +1550,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     if (!_hasSavedHome || _homeRouteFetching) return;
     final DateTime nowF = DateTime.now();
     if (_homeRouteFetchedAt != null &&
-        nowF.difference(_homeRouteFetchedAt!).inSeconds < 8) {
+        nowF.difference(_homeRouteFetchedAt!).inSeconds < 5) {
       return;
     }
     _homeRouteFetching = true;
@@ -1549,7 +1561,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     final String profile = _currentRoutingProfile();
     final String coords = '$curLng,$curLat;$hLng,$hLat';
     const String qs =
-        'overview=full&geometries=geojson&alternatives=true&steps=false';
+        'overview=full&geometries=geojson&alternatives=false&steps=false';
 
     try {
       // FOSSGIS runs separate car / bike / foot engines (the plain
@@ -1567,16 +1579,10 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       }
       if (routes.isEmpty) return;
 
-      // Shortest road among the alternatives
-      dynamic best = routes.first;
-      double bestDist = (best['distance'] as num).toDouble();
-      for (final r in routes) {
-        final double d = (r['distance'] as num).toDouble();
-        if (d < bestDist) {
-          bestDist = d;
-          best = r;
-        }
-      }
+      // The recommended (primary) route - the same kind of route Google Maps
+      // suggests. (Picking the "shortest" alternative gave numbers far below
+      // what Google Maps shows for a two-wheeler.)
+      final dynamic best = routes.first;
 
       final List coordList = best['geometry']['coordinates'] as List;
       final List<LatLng> pts = [];
@@ -1693,8 +1699,9 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
 
     final double hLat = (_profile['homeLat'] as num).toDouble();
     final double hLng = (_profile['homeLng'] as num).toDouble();
-    final String mode =
-        getGoogleTravelMode((_profile['vehicleType'] ?? 'Bike').toString());
+    // Home is always opened as a two-wheeler trip. If a rider needs another
+    // mode he simply changes it inside Google Maps.
+    const String mode = 'two-wheeler';
 
     if (curLat != null && curLng != null) {
       await _updateShortestRoadDistanceToHome(curLat, curLng);
@@ -2683,7 +2690,12 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
+                    TextButton.icon(
+                      onPressed: _openLiveLinkInBrowser,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                      label: const Text('Open tracking page (test)'),
+                    ),
                     Row(
                       children: [
                         Expanded(
@@ -2942,7 +2954,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
               content: Text(
-                  'Could not reach the live-share server. Check internet and the Supabase URL / key.')),
+                  'Could not reach the live-share server. Check internet, and that supabase_live_share.sql was run in Supabase.')),
         );
       }
       return;
@@ -2962,10 +2974,22 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
     await _shareLiveLink();
   }
 
+  // Opens the same tracking page the receiver sees (handy to test the setup)
+  Future<void> _openLiveLinkInBrowser() async {
+    final String? id = _liveShareId;
+    if (id == null) return;
+    try {
+      await launchUrl(
+        Uri.parse('$kLiveTrackPageUrl?id=$id&v=$kCurrentVersion'),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {}
+  }
+
   Future<void> _shareLiveLink() async {
     final String? id = _liveShareId;
     if (id == null) return;
-    final String link = '$kLiveTrackPageUrl?id=$id';
+    final String link = '$kLiveTrackPageUrl?id=$id&v=$kCurrentVersion';
     final String until = (_liveShareAlways || _liveShareUntil == null)
         ? 'until I turn it off'
         : 'until ${DateFormat('hh:mm a').format(_liveShareUntil!)}';
@@ -2973,7 +2997,8 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
       '📍 Live Location - Journey Tracker\n'
       '${_riderLine()}'
       '⏱ Sharing $until\n'
-      '🗺 Follow me live: $link',
+      '🗺 Follow me live: $link\n'
+      '➡️ Tap "Follow & Route" on the page to see the way to me.',
       subject: 'My live location',
     );
   }
@@ -4346,7 +4371,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    '${t('away_home')}: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!) : '...'}${_homeEtaMin != null ? '  •  ~${_fmtEta(_homeEtaMin!)}' : ''}',
+                                    '${t('away_home')}: ${_awayFromHomeRoadKm != null ? _fmtHomeDist(_awayFromHomeRoadKm!, approx: _homeDistIsEstimate) : '...'}${_homeEtaMin != null ? '  •  ~${_fmtEta(_homeEtaMin!)}' : ''}',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
@@ -4383,10 +4408,7 @@ class _MainShellState extends State<MainShell> with WidgetsBindingObserver {
                         ),
                         onPressed:
                             _goingHomeLoading ? null : _navigateToSavedHome,
-                        icon: Icon(
-                            getVehicleIcon(
-                                (_profile['vehicleType'] ?? 'Bike').toString()),
-                            size: 15),
+                        icon: const Icon(Icons.two_wheeler_rounded, size: 15),
                         label: Text(
                             _goingHomeLoading ? '...' : t('go_home'),
                             style: const TextStyle(
