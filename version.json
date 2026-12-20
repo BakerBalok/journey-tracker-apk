@@ -1,9 +1,9 @@
 {
-  "latest_version": "2.3.5",
+  "latest_version": "2.3.6",
   "apk_url": "https://github.com/BakerBalok/journey-tracker-apk/releases/latest/download/Journey-Tracker.apk",
   "features": [
-    "Persistent Bubble & Fixed Splash Reload on Resume",
-    "Free Google Maps in Live Share (track.html) + Follow & Distance Line",
-    "Added Developed by Riju De on Splash & Fixed Preview Button Overlap"
+    "Live Share fixed: new track.html shows the live rider on Google map, your own location, road route, distance & ETA (Follow & Route)",
+    "Home distance is now always a two-wheeler trip using the recommended route (matches Google Maps much closer); '~' shows while the road route is loading",
+    "Go Home always opens Google Maps in two-wheeler mode"
   ]
 }
